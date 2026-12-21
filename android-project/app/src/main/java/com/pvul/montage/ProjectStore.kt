@@ -93,6 +93,8 @@ internal object ProjectStore {
             .put("musicUri", state.musicUri?.toString())
             .put("musicVolume", state.musicVolume.toDouble())
             .put("originalVolume", state.originalVolume.toDouble())
+            .put("outputAspectRatio", state.outputAspectRatio)
+            .put("cropToFill", state.cropToFill)
 
         val cuts = JSONArray()
         state.cuts.forEach { cut ->
@@ -157,6 +159,8 @@ internal object ProjectStore {
             musicUri = root.optString("musicUri").takeIf { it.isNotBlank() && it != "null" }?.let(Uri::parse),
             musicVolume = root.optDouble("musicVolume", 0.20).toFloat().coerceIn(0f, 1f),
             originalVolume = root.optDouble("originalVolume", 1.0).toFloat().coerceIn(0f, 1f),
+            outputAspectRatio = root.optString("outputAspectRatio", "ORIGINAL").takeIf { it in setOf("ORIGINAL", "9:16", "16:9", "1:1") } ?: "ORIGINAL",
+            cropToFill = root.optBoolean("cropToFill", false),
             status = "Проект загружен. Продолжайте монтаж."
         )
     }.getOrNull()
