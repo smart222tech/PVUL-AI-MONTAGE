@@ -252,7 +252,11 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("SUBTITLES · SRT", fontWeight = FontWeight.Bold, color = PvulViolet)
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {\n            Text("Вшивать субтитры в MP4", modifier = Modifier.weight(1f), fontSize = 13.sp)\n            Switch(checked = state.burnSubtitlesInVideo, onCheckedChange = vm::setBurnSubtitlesInVideo)\n        }\n        Text("Язык дорожки", color = PvulMuted, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("Вшивать субтитры в MP4", modifier = Modifier.weight(1f), fontSize = 13.sp)
+            Switch(checked = state.burnSubtitlesInVideo, onCheckedChange = vm::setBurnSubtitlesInVideo)
+        }
+        Text("Язык дорожки", color = PvulMuted, fontSize = 13.sp)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SubtitleLanguage.entries.forEach { language ->
                 FilterChip(
