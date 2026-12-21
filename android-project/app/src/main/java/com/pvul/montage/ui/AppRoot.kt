@@ -310,7 +310,15 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${fmt(cue.startMs)} – ${fmt(cue.endMs)}", color = PvulMuted, fontSize = 11.sp)
-                        Text(cue.text, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = cue.text,
+                            onValueChange = { vm.updateSubtitleCueText(cue.id, it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.bodySmall,
+                            minLines = 1,
+                            maxLines = 3,
+                            label = { Text("Текст субтитра") }
+                        )
                     }
                     TextButton(onClick = { vm.removeSubtitleCue(cue.id) }) { Text("Удалить") }
                 }
