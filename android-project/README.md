@@ -1,4 +1,4 @@
-# PVUL AI MONTAGE v0.7.0
+# PVUL AI MONTAGE v0.8.0
 
 Нативное Android-приложение на Kotlin + Jetpack Compose + Media3.
 
@@ -12,6 +12,7 @@
 - Включение / отключение удалений, Undo / Redo.
 - Неразрушающий монтажный план и экспорт MP4 (H.264 + AAC) через Media3 Transformer.
 - **Subtitle Editor** — ручное редактирование субтитров с точными таймкодами.
+- **Live Subtitle Preview** — активная реплика показывается поверх видео во время воспроизведения, до экспорта.
 - **Offline Speech-to-Text** — распознавание речи из импортированного видео на устройстве через Vosk (RU / DE / EN / UK).
 - Языковая модель скачивается по требованию, проверяется по SHA-256 и сохраняется в приватном хранилище приложения.
 - Распознанные слова группируются в короткие читабельные фрагменты (ограничение по длине строки, длительности и паузам).
@@ -46,7 +47,7 @@ gradle assembleDebug
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions автоматически запускает тесты, собирает debug APK и публикует artifact **PVUL-AI-MONTAGE-v0.7.0-debug**.
+GitHub Actions автоматически запускает тесты, собирает debug APK и публикует artifact **PVUL-AI-MONTAGE-v0.8.0-debug**.
 
 Минимум Android 8.0 (API 26). Основное тестовое устройство — Samsung Galaxy S23+.
 
