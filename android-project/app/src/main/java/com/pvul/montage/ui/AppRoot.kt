@@ -265,11 +265,17 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
                 )
             }
         }
-        Button(
-            onClick = vm::transcribeVideo,
-            enabled = !state.transcribing && !state.analyzing && !state.exporting,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (state.transcribing) "Распознавание речи…" else "✨ Автоматически создать субтитры") }
+        if (state.transcribing) {
+            OutlinedButton(onClick = vm::cancelTranscription, modifier = Modifier.fillMaxWidth()) {
+                Text("Остановить распознавание")
+            }
+        } else {
+            Button(
+                onClick = vm::transcribeVideo,
+                enabled = !state.analyzing && !state.exporting,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("✨ Автоматически создать субтитры") }
+        }
         if (state.transcribing) {
             LinearProgressIndicator(progress = { state.transcriptionProgress }, modifier = Modifier.fillMaxWidth())
         }
