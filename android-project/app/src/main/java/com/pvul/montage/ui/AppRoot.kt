@@ -133,6 +133,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     var playbackPositionMs by remember { mutableStateOf(0L) }
+    var projectName by remember { mutableStateOf("") }
     DisposableEffect(Unit) {
         onDispose { player.release() }
     }
@@ -162,6 +163,13 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onChangeVideo) { Text("Другое видео") }
         }
+
+        ProjectPanel(
+            projectName = projectName,
+            onProjectNameChange = { projectName = it.take(40) },
+            state = state,
+            vm = vm
+        )
 
         Box(
             modifier = Modifier
@@ -252,6 +260,53 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 }
 
 
+
+@Composable
+fun ProjectPanel(
+    projectName: String,
+    onProjectNameChange: (String) -> Unit,
+    state: EditorState,
+    vm: EditorViewModel
+) {
+    val projects = vm.listNamedProjects()
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("PROJECT MANAGER", fontWeight = FontWeight.Bold, color = PvulViolet)
+        OutlinedTextField(
+            value = projectName,
+            onValueChange = onProjectNameChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Название проекта") },
+            placeholder = { Text("Например: YouTube Intro") }
+        )
+        Button(
+            onClick = { vm.saveNamedProject(projectName) },
+            enabled = state.videoUri != null && projectName.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Сохранить проект отдельно") }
+        if (projects.isNotEmpty()) {
+            Text("Сохранённые проекты · ${projects.size}/20", fontWeight = FontWeight.SemiBold)
+            projects.forEach { name ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(name, modifier = Modifier.weight(1f), maxLines = 2)
+                    TextButton(onClick = { vm.loadNamedProject(name) }) { Text("Открыть") }
+                    TextButton(onClick = { vm.deleteNamedProject(name) }) { Text("Удалить") }
+                }
+            }
+        } else {
+            Text("Пока нет отдельных сохранённых проектов. Автосохранение последней сессии работает независимо.",
+                color = PvulMuted, fontSize = 12.sp)
+        }
+    }
+}
 
 @Composable
 fun MusicPanel(state: EditorState, vm: EditorViewModel, onPickMusic: () -> Unit) {
