@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.PVULMontage" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pvul_bg</item>
+        <item name="android:statusBarColor">@color/pvul_bg</item>
+        <item name="android:navigationBarColor">@color/pvul_bg</item>
+    </style>
+</resources>
