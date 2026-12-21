@@ -40,6 +40,7 @@ data class EditorState(
     val subtitleText: String = "",
     val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.RU,
     val subtitleCues: List<SubtitleCue> = emptyList(),
+    val burnSubtitlesInVideo: Boolean = true,
     val musicUri: Uri? = null,
     val musicVolume: Float = 0.20f,
     val originalVolume: Float = 1.0f,
@@ -134,7 +135,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             subtitleText = "", error = null, status = "Субтитр добавлен.") }
     }
 
-    fun removeSubtitleCue(id: Int) {
+    fun setBurnSubtitlesInVideo(enabled: Boolean) {\n        _state.update { it.copy(burnSubtitlesInVideo = enabled) }\n    }\n\n    fun removeSubtitleCue(id: Int) {
         _state.update { it.copy(subtitleCues = it.subtitleCues.filterNot { cue -> cue.id == id }) }
     }
 
