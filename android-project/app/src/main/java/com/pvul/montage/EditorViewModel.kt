@@ -298,18 +298,27 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun adjustCutBoundary(id: Int, adjustStart: Boolean, deltaMs: Long) {
+        val current = _state.value
+        val target = current.cuts.firstOrNull { it.id == id } ?: return
+        val adjusted = if (adjustStart) {
+            target.copy(startMs = (target.startMs + deltaMs).coerceIn(0L, target.endMs - 100L))
+        } else {
+            target.copy(endMs = (target.endMs + deltaMs).coerceIn(target.startMs + 100L, current.durationMs))
+        }
+        if (adjusted == target) return
+
+        // Boundary edits are user edits too: keep them in the same undo/redo history
+        // as adding and toggling cuts.
+        rememberCurrentCuts()
         _state.update { state ->
             state.copy(
-                cuts = state.cuts.map { cut ->
-                    if (cut.id != id) cut else if (adjustStart) {
-                        cut.copy(startMs = (cut.startMs + deltaMs).coerceIn(0L, cut.endMs - 100L))
-                    } else {
-                        cut.copy(endMs = (cut.endMs + deltaMs).coerceIn(cut.startMs + 100L, state.durationMs))
-                    }
-                }.sortedBy { it.startMs },
+                cuts = state.cuts.map { cut -> if (cut.id == id) adjusted else cut }
+                    .sortedBy { it.startMs },
                 savedUri = null,
                 error = null,
-                status = "Границы фрагмента обновлены."
+                status = "Границы фрагмента обновлены.",
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty()
             )
         }
     }
