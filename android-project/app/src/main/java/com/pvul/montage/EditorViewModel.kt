@@ -297,6 +297,23 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun adjustCutBoundary(id: Int, adjustStart: Boolean, deltaMs: Long) {
+        _state.update { state ->
+            state.copy(
+                cuts = state.cuts.map { cut ->
+                    if (cut.id != id) cut else if (adjustStart) {
+                        cut.copy(startMs = (cut.startMs + deltaMs).coerceIn(0L, cut.endMs - 100L))
+                    } else {
+                        cut.copy(endMs = (cut.endMs + deltaMs).coerceIn(cut.startMs + 100L, state.durationMs))
+                    }
+                }.sortedBy { it.startMs },
+                savedUri = null,
+                error = null,
+                status = "Границы фрагмента обновлены."
+            )
+        }
+    }
+
     fun toggleCut(id: Int) {
         rememberCurrentCuts()
         _state.update { s -> s.copy(cuts = s.cuts.map { if (it.id == id) it.copy(enabled = !it.enabled) else it },
