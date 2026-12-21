@@ -230,6 +230,8 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         MusicPanel(state = state, vm = vm, onPickMusic = onPickMusic)
 
+        OutputFormatPanel(state = state, vm = vm)
+
         SubtitlePanel(state = state, vm = vm, onExport = onExportSubtitles)
 
         CutList(cuts = state.cuts, onToggle = vm::toggleCut, onAdjust = vm::adjustCutBoundary)
@@ -252,7 +254,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "v0.11.0: точная подстройка таймкодов субтитров и границ удаляемых фрагментов.",
+            "Вывод в исходном формате, 9:16, 16:9 или 1:1 с сохранением кадра либо обрезкой.",
             color = PvulMuted,
             fontSize = 12.sp
         )
@@ -304,6 +306,29 @@ fun ProjectPanel(
         } else {
             Text("Пока нет отдельных сохранённых проектов. Автосохранение последней сессии работает независимо.",
                 color = PvulMuted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+fun OutputFormatPanel(state: EditorState, vm: EditorViewModel) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("OUTPUT FORMAT", fontWeight = FontWeight.Bold, color = PvulViolet)
+        Text("Соотношение сторон итогового видео", color = PvulMuted, fontSize = 12.sp)
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("ORIGINAL" to "Исходное", "9:16" to "9:16 · Reels", "16:9" to "16:9 · YouTube", "1:1" to "1:1 · Square").forEach { (value, label) ->
+                FilterChip(selected = state.outputAspectRatio == value, onClick = { vm.setOutputAspectRatio(value) }, label = { Text(label) })
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Заполнить кадр обрезкой", fontSize = 13.sp)
+                Text(if (state.cropToFill) "Кадр заполняется полностью, края могут обрезаться." else "Весь исходный кадр сохраняется; при необходимости добавляются чёрные поля.", color = PvulMuted, fontSize = 11.sp)
+            }
+            Switch(checked = state.cropToFill, onCheckedChange = vm::setCropToFill, enabled = state.outputAspectRatio != "ORIGINAL")
         }
     }
 }
