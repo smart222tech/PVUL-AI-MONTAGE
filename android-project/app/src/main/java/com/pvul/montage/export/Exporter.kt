@@ -12,6 +12,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
+import com.google.common.collect.ImmutableList
 import com.pvul.montage.editor.SubtitleCue
 import androidx.media3.common.audio.ToInt16PcmAudioProcessor
 import androidx.media3.transformer.ExportException
@@ -61,7 +62,7 @@ class Exporter(private val context: Context) {
                 else cue.copy(startMs = clippedStart - seg.startMs, endMs = clippedEnd - seg.startMs)
             }
             val videoEffects = if (segmentCues.isNotEmpty()) {
-                listOf(OverlayEffect(listOf(SubtitleCanvasOverlay(segmentCues))))
+                listOf(OverlayEffect(ImmutableList.of(SubtitleCanvasOverlay(segmentCues))))
             } else emptyList()
             EditedMediaItem.Builder(mediaItem)
                 .setEffects(Effects(audioProcessors, videoEffects))
