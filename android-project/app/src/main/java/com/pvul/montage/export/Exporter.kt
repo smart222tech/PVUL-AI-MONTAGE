@@ -43,7 +43,8 @@ class Exporter(private val context: Context) {
         onError: (String) -> Unit,
         musicUri: Uri? = null,
         musicVolume: Float = 0.20f,
-        originalVolume: Float = 1.0f
+        originalVolume: Float = 1.0f,
+        subtitleCues: List<SubtitleCue> = emptyList()
     ) {
         cancelled = false
         val items = segments.map { seg ->
@@ -53,8 +54,17 @@ class Exporter(private val context: Context) {
                 .build()
             val mediaItem = MediaItem.Builder().setUri(source).setClippingConfiguration(clip).build()
             val audioProcessors = if (originalVolume < 0.999f) listOf(ToInt16PcmAudioProcessor(), PcmGainProcessor(originalVolume)) else emptyList()
+            val segmentCues = subtitleCues.mapNotNull { cue ->
+                val clippedStart = maxOf(cue.startMs, seg.startMs)
+                val clippedEnd = minOf(cue.endMs, seg.endMs)
+                if (clippedEnd <= clippedStart) null
+                else cue.copy(startMs = clippedStart - seg.startMs, endMs = clippedEnd - seg.startMs)
+            }
+            val videoEffects = if (segmentCues.isNotEmpty()) {
+                listOf(OverlayEffect(listOf(SubtitleCanvasOverlay(segmentCues))))
+            } else emptyList()
             EditedMediaItem.Builder(mediaItem)
-                .setEffects(Effects(audioProcessors, emptyList()))
+                .setEffects(Effects(audioProcessors, videoEffects))
                 .build()
         }
         val videoSequence = EditedMediaItemSequence(items)
