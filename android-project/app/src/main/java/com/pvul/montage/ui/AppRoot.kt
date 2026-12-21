@@ -1,5 +1,6 @@
 package com.pvul.montage.ui
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,8 +68,15 @@ import com.pvul.montage.editor.SubtitleLanguage
 @Composable
 fun AppRoot(vm: EditorViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.importVideo(uri)
+    }
+    val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            vm.setMusicTrack(uri)
+        }
     }
     val subtitleSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
         if (uri != null) vm.exportSubtitles(uri)
@@ -81,7 +89,7 @@ fun AppRoot(vm: EditorViewModel = viewModel()) {
         if (state.videoUri == null) {
             HomeScreen(onImport = pickVideo)
         } else {
-            EditorScreen(state = state, vm = vm, onChangeVideo = pickVideo, onExportSubtitles = { subtitleSaver.launch("PVUL-subtitles-${state.subtitleLanguage.code}.srt") })
+            EditorScreen(state = state, vm = vm, onChangeVideo = pickVideo, onExportSubtitles = { subtitleSaver.launch("PVUL-subtitles-${state.subtitleLanguage.code}.srt") }, onPickMusic = { musicPicker.launch(arrayOf("audio/*")) })
         }
     }
 }
@@ -113,12 +121,12 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.3 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.4 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
 @Composable
-fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> Unit, onExportSubtitles: () -> Unit) {
+fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> Unit, onExportSubtitles: () -> Unit, onPickMusic: () -> Unit) {
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) {
@@ -182,6 +190,8 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
             LinearProgressIndicator(progress = { state.analysisProgress }, modifier = Modifier.fillMaxWidth())
         }
 
+        MusicPanel(state = state, vm = vm, onPickMusic = onPickMusic)
+
         SubtitlePanel(state = state, vm = vm, onExport = onExportSubtitles)
 
         CutList(cuts = state.cuts, onToggle = vm::toggleCut)
@@ -204,14 +214,35 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "v0.3: ручной редактор субтитров и экспорт SRT. Автоматическая транскрибация, " +
-                "сведение музыкальных дорожек и семантическая нейросеть пока не реализованы.",
+            "v0.4: музыкальная дорожка с зацикливанием и регулировкой уровней при экспорте. " +
+                "Автоматическая транскрибация и семантическая нейросеть пока не реализованы.",
             color = PvulMuted,
             fontSize = 12.sp
         )
     }
 }
 
+
+
+@Composable
+fun MusicPanel(state: EditorState, vm: EditorViewModel, onPickMusic: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("AUDIO MIXER", fontWeight = FontWeight.Bold, color = PvulViolet)
+        Text(state.musicUri?.lastPathSegment?.substringAfterLast('/') ?: "Фоновая музыка не выбрана", color = PvulMuted, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onPickMusic, modifier = Modifier.weight(1f)) { Text("Выбрать музыку") }
+            if (state.musicUri != null) OutlinedButton(onClick = { vm.setMusicTrack(null) }) { Text("Убрать") }
+        }
+        Text("Громкость музыки: ${(state.musicVolume * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+        Slider(value = state.musicVolume, onValueChange = vm::setMusicVolume, valueRange = 0f..1f)
+        Text("Оригинальный звук: ${(state.originalVolume * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+        Slider(value = state.originalVolume, onValueChange = vm::setOriginalVolume, valueRange = 0f..1f)
+        Text("Музыка накладывается на оригинальный звук, автоматически повторяется до конца видео и сводится при экспорте MP4.", color = PvulMuted, fontSize = 11.sp)
+    }
+}
 
 @Composable
 fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit) {
