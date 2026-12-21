@@ -135,7 +135,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             subtitleText = "", error = null, status = "Субтитр добавлен.") }
     }
 
-    fun setBurnSubtitlesInVideo(enabled: Boolean) {\n        _state.update { it.copy(burnSubtitlesInVideo = enabled) }\n    }\n\n    fun removeSubtitleCue(id: Int) {
+    fun setBurnSubtitlesInVideo(enabled: Boolean) {
+        _state.update { it.copy(burnSubtitlesInVideo = enabled) }
+    }
+
+    fun removeSubtitleCue(id: Int) {
         _state.update { it.copy(subtitleCues = it.subtitleCues.filterNot { cue -> cue.id == id }) }
     }
 
