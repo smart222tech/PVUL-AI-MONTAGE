@@ -40,6 +40,9 @@ data class EditorState(
     val subtitleText: String = "",
     val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.RU,
     val subtitleCues: List<SubtitleCue> = emptyList(),
+    val musicUri: Uri? = null,
+    val musicVolume: Float = 0.20f,
+    val originalVolume: Float = 1.0f,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val exporting: Boolean = false,
@@ -154,6 +157,19 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+
+    fun setMusicTrack(uri: Uri?) {
+        _state.update { it.copy(musicUri = uri, status = if (uri == null) "Музыкальная дорожка удалена." else "Музыкальная дорожка добавлена. Она будет зациклена на длину итогового видео.", error = null) }
+    }
+
+    fun setMusicVolume(value: Float) {
+        _state.update { it.copy(musicVolume = value.coerceIn(0f, 1f)) }
+    }
+
+    fun setOriginalVolume(value: Float) {
+        _state.update { it.copy(originalVolume = value.coerceIn(0f, 1f)) }
+    }
+
     fun addManualCut() {
         val s = _state.value
         if (s.manualEndMs <= s.manualStartMs) {
@@ -248,7 +264,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             },
-            onError = { msg -> _state.update { it.copy(exporting = false, error = msg) } }
+            onError = { msg -> _state.update { it.copy(exporting = false, error = msg) } },
+            musicUri = s.musicUri,
+            musicVolume = s.musicVolume,
+            originalVolume = s.originalVolume
         )
     }
 
