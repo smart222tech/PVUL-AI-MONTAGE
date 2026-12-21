@@ -124,7 +124,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.8 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.9 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -244,7 +244,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "v0.8: предпросмотр субтитров поверх видео во время воспроизведения.",
+            "v0.9: точная подстройка таймкодов субтитров с шагом 100 мс.",
             color = PvulMuted,
             fontSize = 12.sp
         )
