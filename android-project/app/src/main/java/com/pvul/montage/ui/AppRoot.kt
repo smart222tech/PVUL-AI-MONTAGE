@@ -346,6 +346,14 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${fmt(cue.startMs)} – ${fmt(cue.endMs)}", color = PvulMuted, fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(onClick = { vm.adjustSubtitleCueTime(cue.id, true, -100L) }) { Text("Начало −0,1") }
+                            OutlinedButton(onClick = { vm.adjustSubtitleCueTime(cue.id, true, 100L) }) { Text("Начало +0,1") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(onClick = { vm.adjustSubtitleCueTime(cue.id, false, -100L) }) { Text("Конец −0,1") }
+                            OutlinedButton(onClick = { vm.adjustSubtitleCueTime(cue.id, false, 100L) }) { Text("Конец +0,1") }
+                        }
                         OutlinedTextField(
                             value = cue.text,
                             onValueChange = { vm.updateSubtitleCueText(cue.id, it) },
