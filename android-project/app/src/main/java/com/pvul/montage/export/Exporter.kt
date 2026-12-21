@@ -11,6 +11,7 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.audio.ToInt16PcmAudioProcessor
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -49,7 +50,7 @@ class Exporter(private val context: Context) {
                 .setEndPositionMs(seg.endMs)
                 .build()
             val mediaItem = MediaItem.Builder().setUri(source).setClippingConfiguration(clip).build()
-            val audioProcessors = if (originalVolume < 0.999f) listOf(PcmGainProcessor(originalVolume)) else emptyList()
+            val audioProcessors = if (originalVolume < 0.999f) listOf(ToInt16PcmAudioProcessor(), PcmGainProcessor(originalVolume)) else emptyList()
             EditedMediaItem.Builder(mediaItem)
                 .setEffects(Effects(audioProcessors, emptyList()))
                 .build()
@@ -58,7 +59,7 @@ class Exporter(private val context: Context) {
         val sequences = mutableListOf(videoSequence)
         if (musicUri != null && musicVolume > 0f) {
             val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
-                .setEffects(Effects(listOf(PcmGainProcessor(musicVolume)), emptyList()))
+                .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), PcmGainProcessor(musicVolume)), emptyList()))
                 .build()
             val musicSequence = EditedMediaItemSequence(listOf(musicItem), /* isLooping= */ true)
             sequences += musicSequence
