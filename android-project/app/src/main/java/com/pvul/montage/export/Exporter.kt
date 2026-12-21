@@ -12,6 +12,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
 import com.pvul.montage.editor.SubtitleCue
 import androidx.media3.common.audio.ToInt16PcmAudioProcessor
 import androidx.media3.transformer.ExportException
@@ -44,7 +45,9 @@ class Exporter(private val context: Context) {
         musicUri: Uri? = null,
         musicVolume: Float = 0.20f,
         originalVolume: Float = 1.0f,
-        subtitleCues: List<SubtitleCue> = emptyList()
+        subtitleCues: List<SubtitleCue> = emptyList(),
+        outputAspectRatio: Float? = null,
+        cropToFill: Boolean = false
     ) {
         cancelled = false
         val items = segments.map { seg ->
@@ -60,9 +63,18 @@ class Exporter(private val context: Context) {
                 if (clippedEnd <= clippedStart) null
                 else cue.copy(startMs = clippedStart - seg.startMs, endMs = clippedEnd - seg.startMs)
             }
-            val videoEffects = if (segmentCues.isNotEmpty()) {
-                listOf(OverlayEffect(listOf<androidx.media3.effect.TextureOverlay>(SubtitleCanvasOverlay(segmentCues))))
-            } else emptyList()
+            val videoEffects = buildList {
+                if (outputAspectRatio != null) {
+                    add(Presentation.createForAspectRatio(
+                        outputAspectRatio,
+                        if (cropToFill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                        else Presentation.LAYOUT_SCALE_TO_FIT
+                    ))
+                }
+                if (segmentCues.isNotEmpty()) {
+                    add(OverlayEffect(listOf<androidx.media3.effect.TextureOverlay>(SubtitleCanvasOverlay(segmentCues))))
+                }
+            }
             EditedMediaItem.Builder(mediaItem)
                 .setEffects(Effects(audioProcessors, videoEffects))
                 .build()
