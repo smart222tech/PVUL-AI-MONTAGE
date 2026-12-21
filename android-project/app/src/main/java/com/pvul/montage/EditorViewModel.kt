@@ -95,6 +95,50 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    fun listNamedProjects(): List<String> = ProjectStore.listNamed(getApplication())
+
+    fun saveNamedProject(name: String) {
+        val saved = ProjectStore.saveNamed(getApplication(), name, _state.value)
+        _state.update { it.copy(
+            status = if (saved) "Проект «${name.trim()}» сохранён." else "Введите название проекта и убедитесь, что видео загружено.",
+            error = null
+        ) }
+    }
+
+    fun loadNamedProject(name: String) {
+        val restored = ProjectStore.loadNamed(getApplication(), name)
+        if (restored == null) {
+            _state.update { it.copy(error = "Не удалось открыть проект «$name».") }
+            return
+        }
+        val uri = restored.videoUri ?: run {
+            _state.update { it.copy(error = "В проекте отсутствует исходное видео.") }
+            return
+        }
+        val duration = readDuration(uri)
+        if (duration <= 0L) {
+            _state.update { it.copy(error = "Исходное видео проекта «$name» недоступно. Проверьте файл и разрешения Android.") }
+            return
+        }
+        undoStack.clear()
+        redoStack.clear()
+        _state.value = restored.copy(
+            durationMs = duration,
+            manualStartMs = restored.manualStartMs.coerceIn(0L, (duration - 1L).coerceAtLeast(0L)),
+            manualEndMs = restored.manualEndMs.coerceIn(1L, duration),
+            subtitleStartMs = restored.subtitleStartMs.coerceIn(0L, duration),
+            subtitleEndMs = restored.subtitleEndMs.coerceIn(0L, duration),
+            status = "Проект «$name» открыт.",
+            canUndo = false,
+            canRedo = false
+        )
+    }
+
+    fun deleteNamedProject(name: String) {
+        ProjectStore.deleteNamed(getApplication(), name)
+        _state.update { it.copy(status = "Проект «$name» удалён из списка сохранённых.", error = null) }
+    }
+
     private fun rememberCurrentCuts() {
         undoStack.add(_state.value.cuts.toList())
         if (undoStack.size > 40) undoStack.removeAt(0)
