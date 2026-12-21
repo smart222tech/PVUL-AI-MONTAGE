@@ -214,8 +214,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "v0.4: музыкальная дорожка с зацикливанием и регулировкой уровней при экспорте. " +
-                "Автоматическая транскрибация и семантическая нейросеть пока не реализованы.",
+            "v0.6: локальная автоматическая транскрибация речи через Vosk. Модель языка загружается один раз.",
             color = PvulMuted,
             fontSize = 12.sp
         )
@@ -256,7 +255,7 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
             Text("Вшивать субтитры в MP4", modifier = Modifier.weight(1f), fontSize = 13.sp)
             Switch(checked = state.burnSubtitlesInVideo, onCheckedChange = vm::setBurnSubtitlesInVideo)
         }
-        Text("Язык дорожки", color = PvulMuted, fontSize = 13.sp)
+        Text("Язык распознавания и субтитров", color = PvulMuted, fontSize = 13.sp)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SubtitleLanguage.entries.forEach { language ->
                 FilterChip(
@@ -266,6 +265,15 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
                 )
             }
         }
+        Button(
+            onClick = vm::transcribeVideo,
+            enabled = !state.transcribing && !state.analyzing && !state.exporting,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (state.transcribing) "Распознавание речи…" else "✨ Автоматически создать субтитры") }
+        if (state.transcribing) {
+            LinearProgressIndicator(progress = { state.transcriptionProgress }, modifier = Modifier.fillMaxWidth())
+        }
+        Text("Распознавание выполняется на устройстве. При первом запуске языковая модель скачивается отдельно (около 40–145 МБ).", color = PvulMuted, fontSize = 11.sp)
         Text("Начало: ${fmt(state.subtitleStartMs)}", color = PvulMuted, fontSize = 12.sp)
         Slider(
             value = state.subtitleStartMs.toFloat().coerceIn(0f, duration),
@@ -312,7 +320,7 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
             }
         }
         Text(
-            "Субтитры можно вшить в изображение при экспорте MP4 или сохранить отдельным SRT-файлом. Текст пока вводится вручную.",
+            "Автоматически распознанный текст можно исправить вручную, вшить в MP4 или сохранить отдельным SRT-файлом.",
             color = PvulMuted,
             fontSize = 11.sp
         )
