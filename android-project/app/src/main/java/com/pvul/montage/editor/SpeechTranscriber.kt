@@ -140,9 +140,10 @@ object SpeechTranscriber {
             val format = extractor.getTrackFormat(track)
             val mime = format.getString(MediaFormat.KEY_MIME) ?: error("Неизвестный аудиоформат.")
             val duration = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
-            codec = MediaCodec.createDecoderByType(mime)
-            codec.configure(format, null, null, 0)
-            codec.start()
+            val decoder = MediaCodec.createDecoderByType(mime)
+            codec = decoder
+            decoder.configure(format, null, null, 0)
+            decoder.start()
             val loadedModel = Model(modelDir.absolutePath)
             model = loadedModel
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
@@ -159,22 +160,22 @@ object SpeechTranscriber {
             while (!outputEnded) {
                 coroutineContext.ensureActive()
                 if (!inputEnded) {
-                    val index = codec.dequeueInputBuffer(10000)
+                    val index = decoder.dequeueInputBuffer(10000)
                     if (index >= 0) {
-                        val buffer = codec.getInputBuffer(index) ?: error("Не удалось получить аудиобуфер.")
+                        val buffer = decoder.getInputBuffer(index) ?: error("Не удалось получить аудиобуфер.")
                         val size = extractor.readSampleData(buffer, 0)
                         if (size < 0) {
-                            codec.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            decoder.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputEnded = true
                         } else {
-                            codec.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
+                            decoder.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
                             extractor.advance()
                         }
                     }
                 }
-                when (val out = codec.dequeueOutputBuffer(info, 10000)) {
+                when (val out = decoder.dequeueOutputBuffer(info, 10000)) {
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val decoded = codec.outputFormat
+                        val decoded = decoder.outputFormat
                         rate = decoded.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         channels = decoded.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         encoding = if (decoded.containsKey(MediaFormat.KEY_PCM_ENCODING)) decoded.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
@@ -185,7 +186,7 @@ object SpeechTranscriber {
                         try {
                             if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                                 startRecognizer()
-                                val buffer = codec.getOutputBuffer(out) ?: error("Пустой буфер декодера.")
+                                val buffer = decoder.getOutputBuffer(out) ?: error("Пустой буфер декодера.")
                                 buffer.position(info.offset)
                                 buffer.limit(info.offset + info.size)
                                 val pcm = buffer.slice().order(ByteOrder.LITTLE_ENDIAN)
@@ -220,7 +221,7 @@ object SpeechTranscriber {
                             if (duration > 0) progress(0.65f + 0.34f * (position.toFloat() / duration).coerceIn(0f, 1f), "Распознано " + (position / 1000000) + " сек.")
                             if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputEnded = true
                         } finally {
-                            codec.releaseOutputBuffer(out, false)
+                            decoder.releaseOutputBuffer(out, false)
                         }
                     }
                 }
