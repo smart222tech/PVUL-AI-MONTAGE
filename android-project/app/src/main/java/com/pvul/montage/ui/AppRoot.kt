@@ -81,7 +81,7 @@ fun AppRoot(vm: EditorViewModel = viewModel()) {
         if (state.videoUri == null) {
             HomeScreen(onImport = pickVideo)
         } else {
-            EditorScreen(state = state, vm = vm, onChangeVideo = pickVideo)
+            EditorScreen(state = state, vm = vm, onChangeVideo = pickVideo, onExportSubtitles = { subtitleSaver.launch("PVUL-subtitles-${state.subtitleLanguage.code}.srt") })
         }
     }
 }
@@ -118,7 +118,7 @@ fun HomeScreen(onImport: () -> Unit) {
 }
 
 @Composable
-fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> Unit) {
+fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> Unit, onExportSubtitles: () -> Unit) {
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) {
@@ -182,7 +182,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
             LinearProgressIndicator(progress = { state.analysisProgress }, modifier = Modifier.fillMaxWidth())
         }
 
-        SubtitlePanel(state = state, vm = vm, onExport = { subtitleSaver.launch("PVUL-subtitles-${state.subtitleLanguage.code}.srt") })
+        SubtitlePanel(state = state, vm = vm, onExport = onExportSubtitles)
 
         CutList(cuts = state.cuts, onToggle = vm::toggleCut)
 
