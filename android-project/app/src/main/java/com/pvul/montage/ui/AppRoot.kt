@@ -28,6 +28,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -61,12 +62,16 @@ import com.pvul.montage.EditorState
 import com.pvul.montage.EditorViewModel
 import com.pvul.montage.editor.Cut
 import com.pvul.montage.editor.EditMode
+import com.pvul.montage.editor.SubtitleLanguage
 
 @Composable
 fun AppRoot(vm: EditorViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.importVideo(uri)
+    }
+    val subtitleSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
+        if (uri != null) vm.exportSubtitles(uri)
     }
     val pickVideo = {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
@@ -108,7 +113,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.2 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.3 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -177,6 +182,8 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
             LinearProgressIndicator(progress = { state.analysisProgress }, modifier = Modifier.fillMaxWidth())
         }
 
+        SubtitlePanel(state = state, vm = vm, onExport = { subtitleSaver.launch("PVUL-subtitles-${state.subtitleLanguage.code}.srt") })
+
         CutList(cuts = state.cuts, onToggle = vm::toggleCut)
 
         if (state.exporting) {
@@ -197,10 +204,82 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "Smart Cut v0.2 использует локальные аудио-эвристики, а не облачную нейросеть. " +
-                "Субтитры, музыкальные дорожки и семантический AI-анализ будут добавлены отдельными модулями.",
+            "v0.3: ручной редактор субтитров и экспорт SRT. Автоматическая транскрибация, " +
+                "сведение музыкальных дорожек и семантическая нейросеть пока не реализованы.",
             color = PvulMuted,
             fontSize = 12.sp
+        )
+    }
+}
+
+
+@Composable
+fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit) {
+    val duration = state.durationMs.toFloat().coerceAtLeast(1f)
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("SUBTITLES · SRT", fontWeight = FontWeight.Bold, color = PvulViolet)
+        Text("Язык дорожки", color = PvulMuted, fontSize = 13.sp)
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SubtitleLanguage.entries.forEach { language ->
+                FilterChip(
+                    selected = state.subtitleLanguage == language,
+                    onClick = { vm.setSubtitleLanguage(language) },
+                    label = { Text(language.label) }
+                )
+            }
+        }
+        Text("Начало: ${fmt(state.subtitleStartMs)}", color = PvulMuted, fontSize = 12.sp)
+        Slider(
+            value = state.subtitleStartMs.toFloat().coerceIn(0f, duration),
+            onValueChange = vm::setSubtitleStart,
+            valueRange = 0f..duration
+        )
+        Text("Конец: ${fmt(state.subtitleEndMs)}", color = PvulMuted, fontSize = 12.sp)
+        Slider(
+            value = state.subtitleEndMs.toFloat().coerceIn(0f, duration),
+            onValueChange = vm::setSubtitleEnd,
+            valueRange = 0f..duration
+        )
+        OutlinedTextField(
+            value = state.subtitleText,
+            onValueChange = vm::setSubtitleText,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Текст субтитра") },
+            placeholder = { Text("Введите фразу для выбранного интервала") },
+            minLines = 2,
+            maxLines = 4
+        )
+        Button(
+            onClick = vm::addSubtitleCue,
+            enabled = state.subtitleText.isNotBlank() && state.subtitleEndMs > state.subtitleStartMs,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Добавить субтитр") }
+
+        if (state.subtitleCues.isNotEmpty()) {
+            Text("Добавлено: ${state.subtitleCues.size}", fontWeight = FontWeight.SemiBold)
+            state.subtitleCues.forEach { cue ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp)).padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${fmt(cue.startMs)} – ${fmt(cue.endMs)}", color = PvulMuted, fontSize = 11.sp)
+                        Text(cue.text, fontSize = 13.sp)
+                    }
+                    TextButton(onClick = { vm.removeSubtitleCue(cue.id) }) { Text("Удалить") }
+                }
+            }
+            OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
+                Text("Экспортировать SRT")
+            }
+        }
+        Text(
+            "Сейчас это ручной ввод и тайминг субтитров. SRT можно подключить к видео в любом плеере или редакторе. Автораспознавание речи ещё впереди.",
+            color = PvulMuted,
+            fontSize = 11.sp
         )
     }
 }
