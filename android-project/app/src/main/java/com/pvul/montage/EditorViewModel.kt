@@ -17,7 +17,9 @@ import com.pvul.montage.editor.SrtWriter
 import com.pvul.montage.editor.SpeechTranscriber
 import com.pvul.montage.export.Exporter
 import com.pvul.montage.export.MediaSaver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +62,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
     private var exporter: Exporter? = null
+    private var transcriptionJob: Job? = null
     private val undoStack = mutableListOf<List<Cut>>()
     private val redoStack = mutableListOf<List<Cut>>()
 
@@ -143,7 +146,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val uri = current.videoUri ?: return
         if (current.transcribing || current.exporting || current.analyzing) return
         _state.update { it.copy(transcribing = true, transcriptionProgress = 0f, error = null, status = "Подготовка распознавания речи…") }
-        viewModelScope.launch {
+        transcriptionJob = viewModelScope.launch {
             try {
                 val generated = withContext(Dispatchers.IO) {
                     SpeechTranscriber.transcribe(getApplication(), uri, current.subtitleLanguage.code) { progress, message ->
@@ -162,10 +165,19 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         error = null
                     )
                 }
+            } catch (e: CancellationException) {
+                _state.update { it.copy(transcribing = false, status = "Распознавание остановлено.", error = null) }
+                throw e
             } catch (e: Exception) {
                 _state.update { it.copy(transcribing = false, error = "Транскрибация не удалась: " + (e.message ?: "неизвестная ошибка")) }
+            } finally {
+                transcriptionJob = null
             }
         }
+    }
+
+    fun cancelTranscription() {
+        transcriptionJob?.cancel()
     }
 
     fun setBurnSubtitlesInVideo(enabled: Boolean) {
