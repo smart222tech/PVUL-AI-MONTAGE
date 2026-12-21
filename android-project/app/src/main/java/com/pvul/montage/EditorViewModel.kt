@@ -272,7 +272,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             onError = { msg -> _state.update { it.copy(exporting = false, error = msg) } },
             musicUri = s.musicUri,
             musicVolume = s.musicVolume,
-            originalVolume = s.originalVolume
+            originalVolume = s.originalVolume,
+            subtitleCues = if (s.burnSubtitlesInVideo) s.subtitleCues else emptyList()
         )
     }
 
