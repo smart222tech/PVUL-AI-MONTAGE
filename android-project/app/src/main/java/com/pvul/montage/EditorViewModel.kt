@@ -195,6 +195,26 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun adjustSubtitleCueTime(id: Int, adjustStart: Boolean, deltaMs: Long) {
+        _state.update { state ->
+            state.copy(
+                subtitleCues = state.subtitleCues.map { cue ->
+                    if (cue.id != id) cue else {
+                        if (adjustStart) {
+                            val nextStart = (cue.startMs + deltaMs).coerceIn(0L, cue.endMs - 100L)
+                            cue.copy(startMs = nextStart)
+                        } else {
+                            val nextEnd = (cue.endMs + deltaMs).coerceIn(cue.startMs + 100L, state.durationMs.coerceAtLeast(cue.startMs + 100L))
+                            cue.copy(endMs = nextEnd)
+                        }
+                    }
+                }.sortedBy { it.startMs },
+                error = null,
+                status = "Таймкод субтитра обновлён."
+            )
+        }
+    }
+
     fun removeSubtitleCue(id: Int) {
         _state.update { it.copy(subtitleCues = it.subtitleCues.filterNot { cue -> cue.id == id }) }
     }
