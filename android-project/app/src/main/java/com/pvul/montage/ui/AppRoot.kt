@@ -29,6 +29,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,7 +95,7 @@ fun HomeScreen(onImport: () -> Unit) {
         Text("AI MONTAGE", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PvulBlue)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Автоматическое удаление пауз в видео. Исходный файл не меняется.",
+            "Мобильная AI-монтажная студия. Анализ речи, Smart Cut и ручной монтаж.",
             color = PvulMuted,
             textAlign = TextAlign.Center
         )
@@ -107,7 +108,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.1 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.2 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -157,12 +158,21 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         ModeRow(selected = state.mode, onSelect = vm::setMode)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.mode == EditMode.MANUAL) {
+            ManualCutPanel(state = state, vm = vm)
+        } else {
             Button(
                 onClick = vm::analyze,
-                enabled = !state.analyzing && !state.exporting
-            ) { Text("AI Analyze") }
+                enabled = !state.analyzing && !state.exporting,
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) { Text(if (state.mode == EditMode.AUTO_EDIT) "AI Director · Smart Cut" else "Analyze Video") }
         }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = vm::undo, enabled = state.canUndo, modifier = Modifier.weight(1f)) { Text("↶ Undo") }
+            OutlinedButton(onClick = vm::redo, enabled = state.canRedo, modifier = Modifier.weight(1f)) { Text("Redo ↷") }
+        }
+
         if (state.analyzing) {
             LinearProgressIndicator(progress = { state.analysisProgress }, modifier = Modifier.fillMaxWidth())
         }
@@ -187,11 +197,41 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "Пока не реализовано в v0.1: Undo/Redo, субтитры, музыка и громкость, AI-режиссёр, " +
-                "Auto Edit и Manual Edit. Исходное видео не изменяется.",
+            "Smart Cut v0.2 использует локальные аудио-эвристики, а не облачную нейросеть. " +
+                "Субтитры, музыкальные дорожки и семантический AI-анализ будут добавлены отдельными модулями.",
             color = PvulMuted,
             fontSize = 12.sp
         )
+    }
+}
+
+@Composable
+fun ManualCutPanel(state: EditorState, vm: EditorViewModel) {
+    val duration = state.durationMs.toFloat().coerceAtLeast(1f)
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("Manual Edit", fontWeight = FontWeight.Bold, color = PvulViolet)
+        Text("Начало удаления: ${fmt(state.manualStartMs)}", color = PvulMuted, fontSize = 13.sp)
+        Slider(
+            value = state.manualStartMs.toFloat().coerceIn(0f, duration),
+            onValueChange = vm::setManualStart,
+            valueRange = 0f..duration
+        )
+        Text("Конец удаления: ${fmt(state.manualEndMs)}", color = PvulMuted, fontSize = 13.sp)
+        Slider(
+            value = state.manualEndMs.toFloat().coerceIn(0f, duration),
+            onValueChange = vm::setManualEnd,
+            valueRange = 0f..duration
+        )
+        Text("Выбранный участок будет исключён из итогового видео. Исходник останется без изменений.",
+            color = PvulMuted, fontSize = 12.sp)
+        Button(
+            onClick = vm::addManualCut,
+            enabled = state.manualEndMs > state.manualStartMs && !state.exporting,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Add selected range to cuts") }
     }
 }
 
@@ -240,7 +280,7 @@ fun ModeRow(selected: EditMode, onSelect: (EditMode) -> Unit) {
                 selected = selected == mode,
                 enabled = mode.available,
                 onClick = { onSelect(mode) },
-                label = { Text(if (mode.available) mode.label else "${mode.label} · скоро") }
+                label = { Text(mode.label) }
             )
         }
     }
