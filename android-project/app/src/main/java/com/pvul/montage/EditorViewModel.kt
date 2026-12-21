@@ -172,6 +172,17 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(burnSubtitlesInVideo = enabled) }
     }
 
+    fun updateSubtitleCueText(id: Int, text: String) {
+        _state.update { state ->
+            state.copy(
+                subtitleCues = state.subtitleCues.map { cue ->
+                    if (cue.id == id) cue.copy(text = text.take(500)) else cue
+                },
+                error = null
+            )
+        }
+    }
+
     fun removeSubtitleCue(id: Int) {
         _state.update { it.copy(subtitleCues = it.subtitleCues.filterNot { cue -> cue.id == id }) }
     }
