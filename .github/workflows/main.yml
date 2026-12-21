@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,36 +17,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Extract and repair source
-        shell: bash
-        run: |
-          set -e
-          mkdir -p /tmp/pvul
-          unzip -q PVUL-AI-MONTAGE-v0.1-source.zip -d /tmp/pvul
-          if [ ! -f android-project/settings.gradle.kts ]; then
-            cp -a /tmp/pvul/PVUL-AI-MONTAGE android-project
-          fi
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('android-project/app/src/main/java/com/pvul/montage/export/Exporter.kt')
-          s=p.read_text()
-          s=s.replace('EditedMediaItemSequence.Builder(items).build()', 'EditedMediaItemSequence(items)')
-          p.write_text(s)
-          PY
+      - name: Run unit tests
+        working-directory: android-project
+        run: gradle testDebugUnitTest --stacktrace
       - name: Build debug APK
         working-directory: android-project
         run: gradle assembleDebug --stacktrace
-      - name: Save repaired source
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android-project
-          if ! git diff --cached --quiet; then git commit -m "Import Android source and fix Media3 exporter"; git push; fi
       - name: Collect APK
         run: |
           mkdir -p apk-output
-          cp android-project/app/build/outputs/apk/debug/*.apk apk-output/PVUL-AI-MONTAGE-v0.1-debug.apk
+          cp android-project/app/build/outputs/apk/debug/*.apk apk-output/PVUL-AI-MONTAGE-v0.2.0-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: PVUL-AI-MONTAGE-debug
+          name: PVUL-AI-MONTAGE-v0.2.0-debug
           path: apk-output/*.apk
