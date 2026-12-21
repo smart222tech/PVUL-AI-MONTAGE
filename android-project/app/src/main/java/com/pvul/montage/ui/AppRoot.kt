@@ -121,7 +121,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.5 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.6 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -176,7 +176,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         } else {
             Button(
                 onClick = vm::analyze,
-                enabled = !state.analyzing && !state.exporting,
+                enabled = !state.analyzing && !state.exporting && !state.transcribing,
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) { Text(if (state.mode == EditMode.AUTO_EDIT) "AI Director · Smart Cut" else "Analyze Video") }
         }
@@ -203,7 +203,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         } else {
             Button(
                 onClick = vm::export,
-                enabled = (state.cuts.isNotEmpty() || state.musicUri != null || (state.burnSubtitlesInVideo && state.subtitleCues.isNotEmpty())) && !state.analyzing,
+                enabled = (state.cuts.isNotEmpty() || state.musicUri != null || (state.burnSubtitlesInVideo && state.subtitleCues.isNotEmpty())) && !state.analyzing && !state.transcribing,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) { Text("Apply Edit & Export MP4") }
