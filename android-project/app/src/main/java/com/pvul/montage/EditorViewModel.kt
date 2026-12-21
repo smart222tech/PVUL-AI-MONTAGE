@@ -74,6 +74,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             videoUri = uri,
             durationMs = duration,
             manualEndMs = duration,
+            subtitleEndMs = minOf(3000L, duration),
             status = if (duration > 0) "Видео загружено. Выберите режим монтажа." else "Не удалось прочитать длительность видео"
         )
     }
@@ -142,10 +143,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val content = buildString {
-                    append("# PVUL AI MONTAGE subtitles — ${s.subtitleLanguage.code}\n")
-                    append(SrtWriter.write(s.subtitleCues))
-                }
+                val content = SrtWriter.write(s.subtitleCues)
                 getApplication<Application>().contentResolver.openOutputStream(destination)?.use {
                     it.write(content.toByteArray(Charsets.UTF_8))
                 } ?: throw IllegalStateException("Не удалось открыть файл для записи")
