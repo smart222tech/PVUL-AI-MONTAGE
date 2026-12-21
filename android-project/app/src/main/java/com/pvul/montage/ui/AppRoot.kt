@@ -121,7 +121,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.4 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.5 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -203,7 +203,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         } else {
             Button(
                 onClick = vm::export,
-                enabled = (state.cuts.isNotEmpty() || state.musicUri != null) && !state.analyzing,
+                enabled = (state.cuts.isNotEmpty() || state.musicUri != null || (state.burnSubtitlesInVideo && state.subtitleCues.isNotEmpty())) && !state.analyzing,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) { Text("Apply Edit & Export MP4") }
@@ -252,7 +252,7 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("SUBTITLES · SRT", fontWeight = FontWeight.Bold, color = PvulViolet)
-        Text("Язык дорожки", color = PvulMuted, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {\n            Text("Вшивать субтитры в MP4", modifier = Modifier.weight(1f), fontSize = 13.sp)\n            Switch(checked = state.burnSubtitlesInVideo, onCheckedChange = vm::setBurnSubtitlesInVideo)\n        }\n        Text("Язык дорожки", color = PvulMuted, fontSize = 13.sp)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SubtitleLanguage.entries.forEach { language ->
                 FilterChip(
@@ -308,7 +308,7 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
             }
         }
         Text(
-            "Сейчас это ручной ввод и тайминг субтитров. SRT можно подключить к видео в любом плеере или редакторе. Автораспознавание речи ещё впереди.",
+            "Субтитры можно вшить в изображение при экспорте MP4 или сохранить отдельным SRT-файлом. Текст пока вводится вручную.",
             color = PvulMuted,
             fontSize = 11.sp
         )
