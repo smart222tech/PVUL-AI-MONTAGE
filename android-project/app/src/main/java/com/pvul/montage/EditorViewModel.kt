@@ -1,6 +1,7 @@
 package com.pvul.montage
 
 import android.app.Application
+import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
 data class EditorState(
@@ -66,6 +68,33 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private val undoStack = mutableListOf<List<Cut>>()
     private val redoStack = mutableListOf<List<Cut>>()
 
+    init {
+        restoreLastProject()
+        viewModelScope.launch {
+            state.collect { current ->
+                if (current.videoUri != null) ProjectStore.save(getApplication(), current)
+                else ProjectStore.clear(getApplication())
+            }
+        }
+    }
+
+    private fun restoreLastProject() {
+        val restored = ProjectStore.load(getApplication()) ?: return
+        val duration = readDuration(restored.videoUri!!)
+        if (duration <= 0L) {
+            ProjectStore.clear(getApplication())
+            _state.value = EditorState(status = "Предыдущий исходный файл больше недоступен. Импортируйте видео заново.")
+            return
+        }
+        _state.value = restored.copy(
+            durationMs = duration,
+            manualStartMs = restored.manualStartMs.coerceIn(0L, (duration - 1L).coerceAtLeast(0L)),
+            manualEndMs = restored.manualEndMs.coerceIn(1L, duration),
+            subtitleStartMs = restored.subtitleStartMs.coerceIn(0L, duration),
+            subtitleEndMs = restored.subtitleEndMs.coerceIn(0L, duration)
+        )
+    }
+
     private fun rememberCurrentCuts() {
         undoStack.add(_state.value.cuts.toList())
         if (undoStack.size > 40) undoStack.removeAt(0)
@@ -77,6 +106,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importVideo(uri: Uri) {
+        runCatching {
+            getApplication<Application>().contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
         val duration = readDuration(uri)
         undoStack.clear()
         redoStack.clear()
