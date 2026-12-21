@@ -243,7 +243,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         } else {
             Button(
                 onClick = vm::export,
-                enabled = (state.cuts.isNotEmpty() || state.musicUri != null || (state.burnSubtitlesInVideo && state.subtitleCues.isNotEmpty())) && !state.analyzing && !state.transcribing,
+                enabled = (state.cuts.isNotEmpty() || state.musicUri != null || (state.burnSubtitlesInVideo && state.subtitleCues.isNotEmpty()) || state.outputAspectRatio != "ORIGINAL") && !state.analyzing && !state.transcribing,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) { Text("Apply Edit & Export MP4") }
