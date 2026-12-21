@@ -224,7 +224,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         SubtitlePanel(state = state, vm = vm, onExport = onExportSubtitles)
 
-        CutList(cuts = state.cuts, onToggle = vm::toggleCut)
+        CutList(cuts = state.cuts, onToggle = vm::toggleCut, onAdjust = vm::adjustCutBoundary)
 
         if (state.exporting) {
             LinearProgressIndicator(progress = { state.exportProgress / 100f }, modifier = Modifier.fillMaxWidth())
@@ -461,7 +461,7 @@ fun ModeRow(selected: EditMode, onSelect: (EditMode) -> Unit) {
 }
 
 @Composable
-fun CutList(cuts: List<Cut>, onToggle: (Int) -> Unit) {
+fun CutList(cuts: List<Cut>, onToggle: (Int) -> Unit, onAdjust: (Int, Boolean, Long) -> Unit) {
     if (cuts.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Что будет удалено (включите или выключите каждый фрагмент)", fontWeight = FontWeight.SemiBold)
@@ -479,6 +479,14 @@ fun CutList(cuts: List<Cut>, onToggle: (Int) -> Unit) {
                         color = if (c.enabled) MaterialTheme.colorScheme.onSurface else PvulMuted
                     )
                     Text("${c.endMs - c.startMs} мс", color = PvulMuted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick = { onAdjust(c.id, true, -100L) }) { Text("Начало −0,1") }
+                        OutlinedButton(onClick = { onAdjust(c.id, true, 100L) }) { Text("Начало +0,1") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(onClick = { onAdjust(c.id, false, -100L) }) { Text("Конец −0,1") }
+                        OutlinedButton(onClick = { onAdjust(c.id, false, 100L) }) { Text("Конец +0,1") }
+                    }
                 }
                 Switch(checked = c.enabled, onCheckedChange = { onToggle(c.id) })
             }
