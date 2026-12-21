@@ -11,6 +11,9 @@ import com.pvul.montage.editor.CutBuilder
 import com.pvul.montage.editor.EditMode
 import com.pvul.montage.editor.EditPlan
 import com.pvul.montage.editor.Pause
+import com.pvul.montage.editor.SubtitleCue
+import com.pvul.montage.editor.SubtitleLanguage
+import com.pvul.montage.editor.SrtWriter
 import com.pvul.montage.export.Exporter
 import com.pvul.montage.export.MediaSaver
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,11 @@ data class EditorState(
     val thresholdDb: Float? = null,
     val manualStartMs: Long = 0L,
     val manualEndMs: Long = 0L,
+    val subtitleStartMs: Long = 0L,
+    val subtitleEndMs: Long = 3000L,
+    val subtitleText: String = "",
+    val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.RU,
+    val subtitleCues: List<SubtitleCue> = emptyList(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val exporting: Boolean = false,
@@ -87,6 +95,65 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setManualEnd(value: Float) {
         _state.update { s -> s.copy(manualEndMs = value.toLong().coerceIn(1L, s.durationMs)) }
+    }
+
+
+    fun setSubtitleStart(value: Float) {
+        _state.update { s -> s.copy(subtitleStartMs = value.toLong().coerceIn(0L, s.durationMs)) }
+    }
+
+    fun setSubtitleEnd(value: Float) {
+        _state.update { s -> s.copy(subtitleEndMs = value.toLong().coerceIn(0L, s.durationMs)) }
+    }
+
+    fun setSubtitleText(value: String) {
+        _state.update { it.copy(subtitleText = value.take(500)) }
+    }
+
+    fun setSubtitleLanguage(language: SubtitleLanguage) {
+        _state.update { it.copy(subtitleLanguage = language) }
+    }
+
+    fun addSubtitleCue() {
+        val s = _state.value
+        if (s.subtitleText.isBlank()) {
+            _state.update { it.copy(error = "Введите текст субтитра.") }
+            return
+        }
+        if (s.subtitleEndMs <= s.subtitleStartMs) {
+            _state.update { it.copy(error = "Конец субтитра должен быть позже начала.") }
+            return
+        }
+        val id = (s.subtitleCues.maxOfOrNull { it.id } ?: 0) + 1
+        val cue = SubtitleCue(id, s.subtitleStartMs, s.subtitleEndMs, s.subtitleText.trim())
+        _state.update { it.copy(subtitleCues = (it.subtitleCues + cue).sortedBy { item -> item.startMs },
+            subtitleText = "", error = null, status = "Субтитр добавлен.") }
+    }
+
+    fun removeSubtitleCue(id: Int) {
+        _state.update { it.copy(subtitleCues = it.subtitleCues.filterNot { cue -> cue.id == id }) }
+    }
+
+    fun exportSubtitles(destination: Uri) {
+        val s = _state.value
+        if (s.subtitleCues.isEmpty()) {
+            _state.update { it.copy(error = "Сначала добавьте хотя бы один субтитр.") }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val content = buildString {
+                    append("# PVUL AI MONTAGE subtitles — ${s.subtitleLanguage.code}\n")
+                    append(SrtWriter.write(s.subtitleCues))
+                }
+                getApplication<Application>().contentResolver.openOutputStream(destination)?.use {
+                    it.write(content.toByteArray(Charsets.UTF_8))
+                } ?: throw IllegalStateException("Не удалось открыть файл для записи")
+                _state.update { it.copy(status = "Субтитры экспортированы в формате SRT.", error = null) }
+            } catch (e: Exception) {
+                _state.update { it.copy(error = "Ошибка экспорта субтитров: ${e.message}") }
+            }
+        }
     }
 
     fun addManualCut() {
