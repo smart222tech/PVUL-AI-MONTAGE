@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.Canvas
@@ -121,7 +124,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.7 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.8 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -129,6 +132,7 @@ fun HomeScreen(onImport: () -> Unit) {
 fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> Unit, onExportSubtitles: () -> Unit, onPickMusic: () -> Unit) {
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
+    var playbackPositionMs by remember { mutableStateOf(0L) }
     DisposableEffect(Unit) {
         onDispose { player.release() }
     }
@@ -136,6 +140,12 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         state.videoUri?.let {
             player.setMediaItem(MediaItem.fromUri(it))
             player.prepare()
+        }
+    }
+    LaunchedEffect(player, state.videoUri) {
+        while (true) {
+            playbackPositionMs = player.currentPosition.coerceAtLeast(0L)
+            delay(100)
         }
     }
 
@@ -153,18 +163,38 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
             TextButton(onClick = onChangeVideo) { Text("Другое видео") }
         }
 
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    this.player = player
-                    useController = true
-                }
-            },
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(16.dp))
-        )
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        this.player = player
+                        useController = true
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            state.subtitleCues.firstOrNull {
+                playbackPositionMs >= it.startMs && playbackPositionMs <= it.endMs && it.text.isNotBlank()
+            }?.let { cue ->
+                Text(
+                    text = cue.text,
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(18.dp)
+                        .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                )
+            }
+        }
 
         Timeline(state = state, onSeek = { ms -> player.seekTo(ms) })
         Text("Длительность: ${fmt(state.durationMs)}", color = PvulMuted, fontSize = 13.sp)
@@ -214,7 +244,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
 
         Spacer(Modifier.height(8.dp))
         Text(
-            "v0.6: локальная автоматическая транскрибация речи через Vosk. Модель языка загружается один раз.",
+            "v0.8: предпросмотр субтитров поверх видео во время воспроизведения.",
             color = PvulMuted,
             fontSize = 12.sp
         )
