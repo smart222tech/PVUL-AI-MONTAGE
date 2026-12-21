@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,35 +14,38 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Extract source
-        run: |
-          mkdir -p /tmp/pvul
-          unzip -q PVUL-AI-MONTAGE-v0.1-source.zip -d /tmp/pvul
-          find /tmp/pvul -maxdepth 5 -type f | sort
-      - name: Find Android project
-        id: project
-        shell: bash
-        run: |
-          set -e
-          f=$(find /tmp/pvul -name settings.gradle -o -name settings.gradle.kts | head -n 1)
-          if [ -z "$f" ]; then echo "No Gradle Android project found"; exit 1; fi
-          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Inspect exporter
+      - name: Extract and repair source
+        shell: bash
         run: |
-          cat /tmp/pvul/PVUL-AI-MONTAGE/app/src/main/java/com/pvul/montage/export/Exporter.kt
-          cat /tmp/pvul/PVUL-AI-MONTAGE/app/build.gradle.kts
+          set -e
+          mkdir -p /tmp/pvul
+          unzip -q PVUL-AI-MONTAGE-v0.1-source.zip -d /tmp/pvul
+          if [ ! -f android-project/settings.gradle.kts ]; then
+            cp -a /tmp/pvul/PVUL-AI-MONTAGE android-project
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android-project/app/src/main/java/com/pvul/montage/export/Exporter.kt')
+          s=p.read_text()
+          s=s.replace('EditedMediaItemSequence.Builder(items).build()', 'EditedMediaItemSequence(items)')
+          p.write_text(s)
+          PY
       - name: Build debug APK
-        working-directory: ${{ steps.project.outputs.dir }}
+        working-directory: android-project
+        run: gradle assembleDebug --stacktrace
+      - name: Save repaired source
         run: |
-          if [ -f gradlew ]; then chmod +x gradlew; ./gradlew assembleDebug --stacktrace; else gradle assembleDebug --stacktrace; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-project
+          if ! git diff --cached --quiet; then git commit -m "Import Android source and fix Media3 exporter"; git push; fi
       - name: Collect APK
         run: |
           mkdir -p apk-output
-          find /tmp/pvul -name '*.apk' -exec cp {} apk-output/ \;
-          test -n "$(ls apk-output/*.apk 2>/dev/null)"
+          cp android-project/app/build/outputs/apk/debug/*.apk apk-output/PVUL-AI-MONTAGE-v0.1-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: PVUL-AI-MONTAGE-debug
