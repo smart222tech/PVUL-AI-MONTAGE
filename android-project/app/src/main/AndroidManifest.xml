@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Нужно только для записи в галерею на Android 8-9. На Android 10+ не требуется. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
