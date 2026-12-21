@@ -51,6 +51,8 @@ data class EditorState(
     val musicUri: Uri? = null,
     val musicVolume: Float = 0.20f,
     val originalVolume: Float = 1.0f,
+    val outputAspectRatio: String = "ORIGINAL",
+    val cropToFill: Boolean = false,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val exporting: Boolean = false,
@@ -258,6 +260,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         transcriptionJob?.cancel()
     }
 
+    fun setOutputAspectRatio(value: String) {
+        if (value in setOf("ORIGINAL", "9:16", "16:9", "1:1")) {
+            _state.update { it.copy(outputAspectRatio = value) }
+        }
+    }
+
+    fun setCropToFill(enabled: Boolean) {
+        _state.update { it.copy(cropToFill = enabled) }
+    }
+
     fun setBurnSubtitlesInVideo(enabled: Boolean) {
         _state.update { it.copy(burnSubtitlesInVideo = enabled) }
     }
@@ -453,7 +465,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             musicUri = s.musicUri,
             musicVolume = s.musicVolume,
             originalVolume = s.originalVolume,
-            subtitleCues = if (s.burnSubtitlesInVideo) s.subtitleCues else emptyList()
+            subtitleCues = if (s.burnSubtitlesInVideo) s.subtitleCues else emptyList(),
+            outputAspectRatio = when (s.outputAspectRatio) {
+                "9:16" -> 9f / 16f
+                "16:9" -> 16f / 9f
+                "1:1" -> 1f
+                else -> null
+            },
+            cropToFill = s.cropToFill
         )
     }
 
