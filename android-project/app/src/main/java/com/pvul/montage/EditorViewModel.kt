@@ -10,9 +10,9 @@ import com.pvul.montage.editor.Cut
 import com.pvul.montage.editor.CutBuilder
 import com.pvul.montage.editor.EditMode
 import com.pvul.montage.editor.EditPlan
+import com.pvul.montage.editor.Pause
 import com.pvul.montage.export.Exporter
 import com.pvul.montage.export.MediaSaver
-import com.pvul.montage.editor.Pause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +30,10 @@ data class EditorState(
     val pauses: List<Pause> = emptyList(),
     val cuts: List<Cut> = emptyList(),
     val thresholdDb: Float? = null,
+    val manualStartMs: Long = 0L,
+    val manualEndMs: Long = 0L,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     val exporting: Boolean = false,
     val exportProgress: Int = 0,
     val savedUri: Uri? = null,
@@ -38,41 +42,74 @@ data class EditorState(
 )
 
 class EditorViewModel(app: Application) : AndroidViewModel(app) {
-
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
-
     private var exporter: Exporter? = null
+    private val undoStack = mutableListOf<List<Cut>>()
+    private val redoStack = mutableListOf<List<Cut>>()
+
+    private fun rememberCurrentCuts() {
+        undoStack.add(_state.value.cuts.toList())
+        if (undoStack.size > 40) undoStack.removeAt(0)
+        redoStack.clear()
+    }
+
+    private fun updateHistoryFlags() {
+        _state.update { it.copy(canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty()) }
+    }
 
     fun importVideo(uri: Uri) {
         val duration = readDuration(uri)
+        undoStack.clear()
+        redoStack.clear()
         _state.value = EditorState(
             videoUri = uri,
             durationMs = duration,
-            status = if (duration > 0) "Видео загружено. Нажмите «AI Analyze»." else "Не удалось прочитать длительность видео"
+            manualEndMs = duration,
+            status = if (duration > 0) "Видео загружено. Выберите режим монтажа." else "Не удалось прочитать длительность видео"
         )
     }
 
     fun setMode(mode: EditMode) {
-        if (!mode.available) return
         _state.update {
-            it.copy(
-                mode = mode,
-                pauses = emptyList(),
-                cuts = emptyList(),
-                savedUri = null,
-                status = "Режим «${mode.label}». Запустите анализ заново."
-            )
+            it.copy(mode = mode, pauses = emptyList(), cuts = emptyList(), savedUri = null,
+                canUndo = false, canRedo = false,
+                status = if (mode == EditMode.MANUAL) "Ручной режим: задайте интервал и добавьте его в список удалений."
+                else "Режим «${mode.label}». Запустите анализ.")
         }
+        undoStack.clear()
+        redoStack.clear()
+    }
+
+    fun setManualStart(value: Float) {
+        _state.update { s -> s.copy(manualStartMs = value.toLong().coerceIn(0L, s.durationMs - 1L)) }
+    }
+
+    fun setManualEnd(value: Float) {
+        _state.update { s -> s.copy(manualEndMs = value.toLong().coerceIn(1L, s.durationMs)) }
+    }
+
+    fun addManualCut() {
+        val s = _state.value
+        if (s.manualEndMs <= s.manualStartMs) {
+            _state.update { it.copy(error = "Конец фрагмента должен быть позже начала.") }
+            return
+        }
+        rememberCurrentCuts()
+        val id = (s.cuts.maxOfOrNull { it.id } ?: -1) + 1
+        val updated = (s.cuts + Cut(id, s.manualStartMs, s.manualEndMs)).sortedBy { it.startMs }
+        _state.update { it.copy(cuts = updated, error = null, savedUri = null,
+            status = "Добавлен ручной фрагмент на удаление: ${s.manualStartMs}–${s.manualEndMs} мс.") }
+        updateHistoryFlags()
     }
 
     fun analyze() {
         val s = _state.value
         val uri = s.videoUri ?: return
-        if (s.analyzing || s.exporting) return
+        if (s.analyzing || s.exporting || s.mode == EditMode.MANUAL) return
         val preset = s.mode.preset
-
-        _state.update { it.copy(analyzing = true, analysisProgress = 0f, error = null, status = "Анализ аудио…") }
+        _state.update { it.copy(analyzing = true, analysisProgress = 0f, error = null,
+            status = if (s.mode == EditMode.AUTO_EDIT) "AI Director: локальный анализ и подбор Smart Cut…" else "Анализ аудио…") }
         viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.Default) {
@@ -81,18 +118,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val cuts = CutBuilder.fromPauses(result.pauses, preset.keepMs)
+                if (cuts != _state.value.cuts) rememberCurrentCuts()
                 _state.update {
-                    it.copy(
-                        analyzing = false,
-                        analysisProgress = 1f,
-                        pauses = result.pauses,
-                        cuts = cuts,
-                        thresholdDb = result.thresholdDb,
+                    it.copy(analyzing = false, analysisProgress = 1f, pauses = result.pauses,
+                        cuts = cuts, thresholdDb = result.thresholdDb, canUndo = undoStack.isNotEmpty(),
+                        canRedo = redoStack.isNotEmpty(),
                         status = when {
-                            cuts.isEmpty() -> "Длинных пауз не найдено"
-                            else -> "Пауз найдено: ${result.pauses.size}. Предложено к удалению: ${cuts.size}. Выключите ненужные."
-                        }
-                    )
+                            cuts.isEmpty() -> "Анализ завершён: подходящих пауз не найдено."
+                            s.mode == EditMode.AUTO_EDIT -> "Smart Cut готов: найдено пауз ${result.pauses.size}, предложено удалений ${cuts.size}. Проверьте каждую склейку."
+                            else -> "Пауз найдено: ${result.pauses.size}. Предложено к удалению: ${cuts.size}. Проверьте фрагменты."
+                        })
                 }
             } catch (e: Exception) {
                 _state.update { it.copy(analyzing = false, error = "Анализ не удался: ${e.message}") }
@@ -101,37 +136,48 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleCut(id: Int) {
-        _state.update { s ->
-            s.copy(cuts = s.cuts.map { if (it.id == id) it.copy(enabled = !it.enabled) else it })
-        }
+        rememberCurrentCuts()
+        _state.update { s -> s.copy(cuts = s.cuts.map { if (it.id == id) it.copy(enabled = !it.enabled) else it },
+            savedUri = null, canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty()) }
+    }
+
+    fun undo() {
+        if (undoStack.isEmpty()) return
+        redoStack.add(_state.value.cuts.toList())
+        val previous = undoStack.removeAt(undoStack.lastIndex)
+        _state.update { it.copy(cuts = previous, savedUri = null, status = "Изменение отменено.",
+            canUndo = undoStack.isNotEmpty(), canRedo = true) }
+    }
+
+    fun redo() {
+        if (redoStack.isEmpty()) return
+        undoStack.add(_state.value.cuts.toList())
+        val next = redoStack.removeAt(redoStack.lastIndex)
+        _state.update { it.copy(cuts = next, savedUri = null, status = "Изменение восстановлено.",
+            canUndo = true, canRedo = redoStack.isNotEmpty()) }
     }
 
     fun export() {
         val s = _state.value
         val uri = s.videoUri ?: return
         if (s.exporting) return
-
         val segments = EditPlan(s.durationMs, s.cuts).keepSegments()
         if (segments.isEmpty()) {
             _state.update { it.copy(error = "Нечего экспортировать: все фрагменты удалены") }
             return
         }
-
-        _state.update { it.copy(exporting = true, exportProgress = 0, error = null, savedUri = null, status = "Экспорт…") }
+        _state.update { it.copy(exporting = true, exportProgress = 0, error = null, savedUri = null, status = "Экспорт MP4…") }
         val ex = Exporter(getApplication())
         exporter = ex
         ex.start(
-            source = uri,
-            segments = segments,
+            source = uri, segments = segments,
             onProgress = { p -> _state.update { it.copy(exportProgress = p) } },
             onSuccess = { file ->
                 viewModelScope.launch {
                     try {
                         val saved = withContext(Dispatchers.IO) { MediaSaver.saveToGallery(getApplication(), file) }
-                        _state.update {
-                            it.copy(exporting = false, exportProgress = 100, savedUri = saved,
-                                status = "Готово. Файл в галерее: Movies/PVUL AI MONTAGE")
-                        }
+                        _state.update { it.copy(exporting = false, exportProgress = 100, savedUri = saved,
+                            status = "Готово. Файл сохранён: Movies/PVUL AI MONTAGE") }
                     } catch (e: Exception) {
                         _state.update { it.copy(exporting = false, error = "Не удалось сохранить в галерею: ${e.message}") }
                     }
@@ -148,14 +194,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun readDuration(uri: Uri): Long {
-        val r = MediaMetadataRetriever()
+        val retriever = MediaMetadataRetriever()
         return try {
-            r.setDataSource(getApplication(), uri)
-            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-        } catch (e: Exception) {
+            retriever.setDataSource(getApplication(), uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } catch (_: Exception) {
             0L
         } finally {
-            r.release()
+            retriever.release()
         }
     }
 }
