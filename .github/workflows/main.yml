@@ -1,1 +1,46 @@
-
+name: Build PVUL AI MONTAGE APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Extract source
+        run: |
+          mkdir -p /tmp/pvul
+          unzip -q PVUL-AI-MONTAGE-v0.1-source.zip -d /tmp/pvul
+          find /tmp/pvul -maxdepth 5 -type f | sort
+      - name: Find Android project
+        id: project
+        shell: bash
+        run: |
+          set -e
+          f=$(find /tmp/pvul -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          if [ -z "$f" ]; then echo "No Gradle Android project found"; exit 1; fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          if [ -f gradlew ]; then chmod +x gradlew; ./gradlew assembleDebug --stacktrace; else gradle assembleDebug --stacktrace; fi
+      - name: Collect APK
+        run: |
+          mkdir -p apk-output
+          find /tmp/pvul -name '*.apk' -exec cp {} apk-output/ \;
+          test -n "$(ls apk-output/*.apk 2>/dev/null)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PVUL-AI-MONTAGE-debug
+          path: apk-output/*.apk
