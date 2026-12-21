@@ -14,6 +14,7 @@ import com.pvul.montage.editor.Pause
 import com.pvul.montage.editor.SubtitleCue
 import com.pvul.montage.editor.SubtitleLanguage
 import com.pvul.montage.editor.SrtWriter
+import com.pvul.montage.editor.SpeechTranscriber
 import com.pvul.montage.export.Exporter
 import com.pvul.montage.export.MediaSaver
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,8 @@ data class EditorState(
     val durationMs: Long = 0L,
     val mode: EditMode = EditMode.REMOVE_SILENCE,
     val analyzing: Boolean = false,
+    val transcribing: Boolean = false,
+    val transcriptionProgress: Float = 0f,
     val analysisProgress: Float = 0f,
     val pauses: List<Pause> = emptyList(),
     val cuts: List<Cut> = emptyList(),
@@ -133,6 +136,36 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val cue = SubtitleCue(id, s.subtitleStartMs, s.subtitleEndMs, s.subtitleText.trim())
         _state.update { it.copy(subtitleCues = (it.subtitleCues + cue).sortedBy { item -> item.startMs },
             subtitleText = "", error = null, status = "Субтитр добавлен.") }
+    }
+
+    fun transcribeVideo() {
+        val current = _state.value
+        val uri = current.videoUri ?: return
+        if (current.transcribing || current.exporting || current.analyzing) return
+        _state.update { it.copy(transcribing = true, transcriptionProgress = 0f, error = null, status = "Подготовка распознавания речи…") }
+        viewModelScope.launch {
+            try {
+                val generated = withContext(Dispatchers.IO) {
+                    SpeechTranscriber.transcribe(getApplication(), uri, current.subtitleLanguage.code) { progress, message ->
+                        _state.update { it.copy(transcriptionProgress = progress, status = message) }
+                    }
+                }
+                _state.update { state ->
+                    val nextId = (state.subtitleCues.maxOfOrNull { it.id } ?: 0) + 1
+                    val appended = generated.mapIndexed { index, cue -> cue.copy(id = nextId + index) }
+                    state.copy(
+                        transcribing = false,
+                        transcriptionProgress = 1f,
+                        subtitleCues = (state.subtitleCues + appended).sortedBy { it.startMs },
+                        status = if (appended.isEmpty()) "Речь не распознана. Проверьте аудио и выбранный язык."
+                            else "Автоматически создано субтитров: " + appended.size + ". Проверьте текст и таймкоды.",
+                        error = null
+                    )
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(transcribing = false, error = "Транскрибация не удалась: " + (e.message ?: "неизвестная ошибка")) }
+            }
+        }
     }
 
     fun setBurnSubtitlesInVideo(enabled: Boolean) {
