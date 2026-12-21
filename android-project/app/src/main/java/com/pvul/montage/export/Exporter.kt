@@ -5,7 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Effects
+import androidx.media3.transformer.Effects
 import androidx.media3.common.MimeTypes
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -54,16 +54,13 @@ class Exporter(private val context: Context) {
                 .setEffects(Effects(audioProcessors, emptyList()))
                 .build()
         }
-        val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(items)
+        val videoSequence = EditedMediaItemSequence(items)
         val sequences = mutableListOf(videoSequence)
         if (musicUri != null && musicVolume > 0f) {
             val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
                 .setEffects(Effects(listOf(PcmGainProcessor(musicVolume)), emptyList()))
                 .build()
-            val musicSequence = EditedMediaItemSequence.withAudioFrom(listOf(musicItem))
-                .buildUpon()
-                .setIsLooping(true)
-                .build()
+            val musicSequence = EditedMediaItemSequence(listOf(musicItem), /* isLooping= */ true)
             sequences += musicSequence
         }
         val composition = Composition.Builder(sequences).build()
