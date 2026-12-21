@@ -5,10 +5,12 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Effects
 import androidx.media3.common.MimeTypes
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -20,6 +22,7 @@ import java.io.File
  * Экспорт через Media3 Transformer: склеивает оставленные фрагменты в один MP4 (H.264 + AAC).
  * Исходное видео не меняется. Работает на аппаратных кодеках устройства, где они доступны.
  */
+@UnstableApi
 class Exporter(private val context: Context) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -34,7 +37,10 @@ class Exporter(private val context: Context) {
         segments: List<Segment>,
         onProgress: (Int) -> Unit,
         onSuccess: (File) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        musicUri: Uri? = null,
+        musicVolume: Float = 0.20f,
+        originalVolume: Float = 1.0f
     ) {
         cancelled = false
         val items = segments.map { seg ->
@@ -43,11 +49,24 @@ class Exporter(private val context: Context) {
                 .setEndPositionMs(seg.endMs)
                 .build()
             val mediaItem = MediaItem.Builder().setUri(source).setClippingConfiguration(clip).build()
-            EditedMediaItem.Builder(mediaItem).build()
+            val audioProcessors = if (originalVolume < 0.999f) listOf(PcmGainProcessor(originalVolume)) else emptyList()
+            EditedMediaItem.Builder(mediaItem)
+                .setEffects(Effects(audioProcessors, emptyList()))
+                .build()
         }
-        val composition = Composition.Builder(
-            listOf(EditedMediaItemSequence(items))
-        ).build()
+        val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(items)
+        val sequences = mutableListOf(videoSequence)
+        if (musicUri != null && musicVolume > 0f) {
+            val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
+                .setEffects(Effects(listOf(PcmGainProcessor(musicVolume)), emptyList()))
+                .build()
+            val musicSequence = EditedMediaItemSequence.withAudioFrom(listOf(musicItem))
+                .buildUpon()
+                .setIsLooping(true)
+                .build()
+            sequences += musicSequence
+        }
+        val composition = Composition.Builder(sequences).build()
 
         val outFile = File(context.cacheDir, "pvul_export_${System.currentTimeMillis()}.mp4")
 
