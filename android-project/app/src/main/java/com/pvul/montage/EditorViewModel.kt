@@ -18,6 +18,7 @@ import com.pvul.montage.editor.SrtWriter
 import com.pvul.montage.editor.SpeechTranscriber
 import com.pvul.montage.editor.SceneDetector
 import com.pvul.montage.editor.SceneMarker
+import com.pvul.montage.editor.AudioWaveformReader
 import com.pvul.montage.export.Exporter
 import com.pvul.montage.export.MediaSaver
 import kotlinx.coroutines.CancellationException
@@ -43,6 +44,9 @@ data class EditorState(
     val scenes: List<SceneMarker> = emptyList(),
     val sceneDetecting: Boolean = false,
     val sceneProgress: Float = 0f,
+    val waveformLevels: List<Float> = emptyList(),
+    val waveformLoading: Boolean = false,
+    val waveformProgress: Float = 0f,
     val cuts: List<Cut> = emptyList(),
     val thresholdDb: Float? = null,
     val manualStartMs: Long = 0L,
@@ -76,6 +80,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private var exporter: Exporter? = null
     private var transcriptionJob: Job? = null
     private var sceneDetectionJob: Job? = null
+    private var waveformJob: Job? = null
     private val undoStack = mutableListOf<List<Cut>>()
     private val redoStack = mutableListOf<List<Cut>>()
 
@@ -172,6 +177,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = EditorState(
             videoUri = uri,
             durationMs = duration,
+            waveformLevels = emptyList(),
+            waveformLoading = false,
             manualEndMs = duration,
             subtitleEndMs = minOf(3000L, duration),
             status = if (duration > 0) "Видео загружено. Выберите режим монтажа." else "Не удалось прочитать длительность видео"
@@ -378,6 +385,42 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(cuts = updated, error = null, savedUri = null,
             status = "Добавлен ручной фрагмент на удаление: ${s.manualStartMs}–${s.manualEndMs} мс.") }
         updateHistoryFlags()
+    }
+
+    fun buildAudioWaveform() {
+        val current = _state.value
+        val uri = current.videoUri ?: return
+        if (current.waveformLoading || current.analyzing || current.transcribing || current.exporting) return
+        _state.update { it.copy(waveformLoading = true, waveformProgress = 0f, waveformLevels = emptyList(),
+            error = null, status = "Построение звуковой волны…") }
+        waveformJob = viewModelScope.launch {
+            try {
+                val levels = withContext(Dispatchers.IO) {
+                    AudioWaveformReader.read(getApplication(), uri, current.durationMs) { progress ->
+                        _state.update { it.copy(waveformProgress = progress) }
+                    }
+                }
+                _state.update { it.copy(
+                    waveformLoading = false,
+                    waveformProgress = 1f,
+                    waveformLevels = levels,
+                    status = if (levels.isEmpty()) "В звуковой дорожке нет данных для отображения."
+                        else "Звуковая волна готова: ${levels.size} точек. Нажимайте на неё для перехода по видео.",
+                    error = null
+                ) }
+            } catch (e: CancellationException) {
+                _state.update { it.copy(waveformLoading = false, status = "Построение звуковой волны остановлено.", error = null) }
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(waveformLoading = false, error = "Не удалось построить звуковую волну: ${e.message}") }
+            } finally {
+                waveformJob = null
+            }
+        }
+    }
+
+    fun cancelWaveformBuild() {
+        waveformJob?.cancel()
     }
 
     fun detectScenes() {

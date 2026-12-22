@@ -273,6 +273,13 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         }
 
         Timeline(state = state, onSeek = { ms -> player.seekTo(ms) })
+        WaveformPanel(
+            state = state,
+            playbackPositionMs = playbackPositionMs,
+            onSeek = { ms -> player.seekTo(ms) },
+            onBuild = vm::buildAudioWaveform,
+            onCancel = vm::cancelWaveformBuild
+        )
         SceneDetectionPanel(state = state, vm = vm, onSeek = { ms -> player.seekTo(ms) })
         Text("Длительность: ${fmt(state.durationMs)}", color = PvulMuted, fontSize = 13.sp)
 
@@ -612,6 +619,87 @@ fun Timeline(state: EditorState, onSeek: (Long) -> Unit) {
                 strokeWidth = 2.dp.toPx()
             )
         }
+    }
+}
+
+@Composable
+fun WaveformPanel(
+    state: EditorState,
+    playbackPositionMs: Long,
+    onSeek: (Long) -> Unit,
+    onBuild: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("AUDIO WAVEFORM", fontWeight = FontWeight.Bold, color = PvulViolet)
+        Text(
+            "Амплитуда оригинальной аудиодорожки. Нажмите на волну, чтобы перейти к выбранному времени.",
+            color = PvulMuted, fontSize = 12.sp
+        )
+        if (state.waveformLoading) {
+            LinearProgressIndicator(progress = { state.waveformProgress }, modifier = Modifier.fillMaxWidth())
+            Text("Анализ аудио: ${(state.waveformProgress * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+            OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Остановить анализ") }
+        } else if (state.waveformLevels.isEmpty()) {
+            Button(
+                onClick = onBuild,
+                enabled = state.videoUri != null && !state.analyzing && !state.transcribing && !state.exporting,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Построить звуковую волну") }
+        } else {
+            Canvas(
+                modifier = Modifier.fillMaxWidth().height(104.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .pointerInput(state.durationMs, state.waveformLevels) {
+                        detectTapGestures { offset ->
+                            if (state.durationMs > 0L && size.width > 0) {
+                                val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                onSeek((fraction * state.durationMs).toLong())
+                            }
+                        }
+                    }
+            ) {
+                val total = state.durationMs.toFloat().coerceAtLeast(1f)
+                val startX = (state.manualStartMs / total * size.width).coerceIn(0f, size.width)
+                val endX = (state.manualEndMs / total * size.width).coerceIn(startX, size.width)
+                if (state.mode == EditMode.MANUAL && endX > startX) {
+                    drawRect(Color(0xFF8B5CF6).copy(alpha = 0.16f), Offset(startX, 0f), Size(endX - startX, size.height))
+                }
+                val centerY = size.height / 2f
+                val step = size.width / state.waveformLevels.size.coerceAtLeast(1)
+                state.waveformLevels.forEachIndexed { index, level ->
+                    val x = (index + 0.5f) * step
+                    val halfHeight = (level.coerceIn(0f, 1f) * size.height * 0.44f).coerceAtLeast(1.dp.toPx())
+                    drawLine(
+                        color = if (state.mode == EditMode.MANUAL && x in startX..endX) PvulViolet else PvulBlue,
+                        start = Offset(x, centerY - halfHeight),
+                        end = Offset(x, centerY + halfHeight),
+                        strokeWidth = (step * 0.72f).coerceAtLeast(1.dp.toPx()),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
+                }
+                val playheadX = (playbackPositionMs / total * size.width).coerceIn(0f, size.width)
+                drawLine(Color.White, Offset(playheadX, 0f), Offset(playheadX, size.height), 2.dp.toPx())
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("0:00", color = PvulMuted, fontSize = 11.sp)
+                Spacer(Modifier.weight(1f))
+                Text("${state.waveformLevels.size} точек", color = PvulMuted, fontSize = 11.sp)
+                Spacer(Modifier.weight(1f))
+                Text(fmt(state.durationMs), color = PvulMuted, fontSize = 11.sp)
+            }
+            OutlinedButton(onClick = onBuild, enabled = !state.analyzing && !state.exporting, modifier = Modifier.fillMaxWidth()) {
+                Text("Перестроить волну")
+            }
+        }
+        Text(
+            "Волна строится локально по декодированному PCM. Она помогает визуально находить речь и пики, но пока не заменяет точное выделение диапазона.",
+            color = PvulMuted, fontSize = 11.sp
+        )
     }
 }
 

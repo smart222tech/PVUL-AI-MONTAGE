@@ -29,8 +29,8 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p apk-output
-          cp android-project/app/build/outputs/apk/debug/*.apk apk-output/PVUL-AI-MONTAGE-v0.18.0-debug.apk
+          cp android-project/app/build/outputs/apk/debug/*.apk apk-output/PVUL-AI-MONTAGE-v0.19.0-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: PVUL-AI-MONTAGE-v0.18.0-debug
+          name: PVUL-AI-MONTAGE-v0.19.0-debug
           path: apk-output/*.apk
