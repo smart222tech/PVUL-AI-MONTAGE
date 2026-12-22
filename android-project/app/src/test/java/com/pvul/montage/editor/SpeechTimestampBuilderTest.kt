@@ -54,4 +54,20 @@ class SpeechTimestampBuilderTest {
         }
         assertEquals(1, SpeechTimestampBuilder.build(probabilities, 1280L).size)
     }
+
+    @Test fun decoderPaddingIsClippedToVideoDuration() {
+        val probabilities = List(40) { index -> if (index in 20..39) 0.9f else 0.02f }
+
+        val result = SpeechTimestampBuilder.build(probabilities, durationMs = 1000L)
+
+        assertEquals(1, result.size)
+        assertEquals(610L, result.single().startMs)
+        assertEquals(1000L, result.single().endMs)
+    }
+
+    @Test fun speechStartingBeyondVideoDurationIsIgnored() {
+        val probabilities = List(40) { index -> if (index >= 34) 0.95f else 0.01f }
+
+        assertTrue(SpeechTimestampBuilder.build(probabilities, durationMs = 1000L).isEmpty())
+    }
 }
