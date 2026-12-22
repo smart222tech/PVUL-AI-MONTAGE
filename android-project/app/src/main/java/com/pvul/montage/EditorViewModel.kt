@@ -54,6 +54,8 @@ data class EditorState(
     val originalVolume: Float = 1.0f,
     val outputAspectRatio: String = "ORIGINAL",
     val cropToFill: Boolean = false,
+    val cropPositionX: Float = 0f,
+    val cropPositionY: Float = 0f,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val exporting: Boolean = false,
@@ -268,7 +270,19 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setCropToFill(enabled: Boolean) {
-        _state.update { it.copy(cropToFill = enabled) }
+        _state.update { it.copy(cropToFill = enabled, cropPositionX = if (enabled) it.cropPositionX else 0f, cropPositionY = if (enabled) it.cropPositionY else 0f) }
+    }
+
+    fun setCropPositionX(value: Float) {
+        _state.update { it.copy(cropPositionX = value.coerceIn(-1f, 1f)) }
+    }
+
+    fun setCropPositionY(value: Float) {
+        _state.update { it.copy(cropPositionY = value.coerceIn(-1f, 1f)) }
+    }
+
+    fun resetCropPosition() {
+        _state.update { it.copy(cropPositionX = 0f, cropPositionY = 0f, status = "Кадрирование возвращено в центр.") }
     }
 
     fun setSubtitleStyle(style: String) {
@@ -478,7 +492,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 "1:1" -> 1f
                 else -> null
             },
-            cropToFill = s.cropToFill
+            cropToFill = s.cropToFill,
+            sourceAspectRatio = readVideoAspectRatio(uri),
+            cropPositionX = s.cropPositionX,
+            cropPositionY = s.cropPositionY
         )
     }
 
@@ -486,6 +503,22 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         exporter?.cancel()
         exporter = null
         _state.update { it.copy(exporting = false, status = "Экспорт отменён") }
+    }
+
+    private fun readVideoAspectRatio(uri: Uri): Float? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(getApplication(), uri)
+            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toFloatOrNull() ?: return null
+            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toFloatOrNull() ?: return null
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            if (width <= 0f || height <= 0f) null
+            else if (rotation == 90 || rotation == 270) height / width else width / height
+        } catch (_: Exception) {
+            null
+        } finally {
+            retriever.release()
+        }
     }
 
     private fun readDuration(uri: Uri): Long {
