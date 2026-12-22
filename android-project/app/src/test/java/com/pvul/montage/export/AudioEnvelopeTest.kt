@@ -32,7 +32,7 @@ class AudioEnvelopeTest {
             listOf(AudioTimeRange(1000L, 3000L), AudioTimeRange(5000L, 7000L)),
             listOf(AudioTimeRange(0L, 2000L), AudioTimeRange(4000L, 8000L))
         )
-        assertEquals(listOf(AudioTimeRange(1000L, 2000L), AudioTimeRange(2000L, 4000L)), mapped)
+        assertEquals(listOf(AudioTimeRange(1000L, 2000L), AudioTimeRange(3000L, 5000L)), mapped)
     }
 
     @Test fun speechRangesAreComplementOfMergedPauses() {
