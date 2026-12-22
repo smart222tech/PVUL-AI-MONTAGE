@@ -723,7 +723,7 @@ fun WaveformPanel(
                     drawLine(
                         color = when {
                             state.mode == EditMode.MANUAL && x in startX..endX -> PvulViolet
-                            state.speechRegions.any { time -> x / size.width * state.durationMs in time.startMs.toFloat()..time.endMs.toFloat() } -> Color(0xFF22C55E)
+                            state.speechRegions.any { time -> x / size.width * total in time.startMs.toFloat()..time.endMs.toFloat() } -> Color(0xFF22C55E)
                             else -> PvulBlue
                         },
                         start = Offset(x, centerY - halfHeight),
