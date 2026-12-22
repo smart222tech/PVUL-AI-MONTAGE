@@ -221,13 +221,13 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
                 Text(
                     text = cue.text,
                     color = Color.White,
-                    fontSize = 17.sp,
+                    fontSize = if (state.subtitleStyle == "CINEMA") 20.sp else 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(18.dp)
-                        .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = if (state.subtitleStyle == "MINIMAL") 0f else 0.78f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 12.dp, vertical = 7.dp)
                 )
             }
@@ -393,6 +393,12 @@ fun SubtitlePanel(state: EditorState, vm: EditorViewModel, onExport: () -> Unit)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("Вшивать субтитры в MP4", modifier = Modifier.weight(1f), fontSize = 13.sp)
             Switch(checked = state.burnSubtitlesInVideo, onCheckedChange = vm::setBurnSubtitlesInVideo)
+        }
+        Text("Стиль субтитров", color = PvulMuted, fontSize = 13.sp)
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("CLASSIC" to "Классика", "MINIMAL" to "Минимализм", "CINEMA" to "Кино").forEach { (style, label) ->
+                FilterChip(selected = state.subtitleStyle == style, onClick = { vm.setSubtitleStyle(style) }, label = { Text(label) })
+            }
         }
         Text("Язык распознавания и субтитров", color = PvulMuted, fontSize = 13.sp)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
