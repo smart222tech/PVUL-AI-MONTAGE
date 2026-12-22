@@ -12,8 +12,8 @@ android {
         applicationId = "com.pvul.montage"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.21.0"
+        versionCode = 23
+        versionName = "0.22.0"
     }
 
     buildTypes {
@@ -53,6 +53,7 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.6.1")
     implementation("androidx.media3:media3-effect:1.6.1")
     implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.29.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
