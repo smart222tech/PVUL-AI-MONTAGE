@@ -46,6 +46,7 @@ class Exporter(private val context: Context) {
         musicVolume: Float = 0.20f,
         originalVolume: Float = 1.0f,
         subtitleCues: List<SubtitleCue> = emptyList(),
+        subtitleStyle: String = "CLASSIC",
         outputAspectRatio: Float? = null,
         cropToFill: Boolean = false
     ) {
@@ -72,7 +73,7 @@ class Exporter(private val context: Context) {
                     ))
                 }
                 if (segmentCues.isNotEmpty()) {
-                    add(OverlayEffect(listOf<androidx.media3.effect.TextureOverlay>(SubtitleCanvasOverlay(segmentCues))))
+                    add(OverlayEffect(listOf<androidx.media3.effect.TextureOverlay>(SubtitleCanvasOverlay(segmentCues, subtitleStyle))))
                 }
             }
             EditedMediaItem.Builder(mediaItem)
