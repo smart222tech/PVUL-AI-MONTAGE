@@ -12,6 +12,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Crop
 import androidx.media3.effect.Presentation
 import com.pvul.montage.editor.SubtitleCue
 import androidx.media3.common.audio.ToInt16PcmAudioProcessor
@@ -48,7 +49,10 @@ class Exporter(private val context: Context) {
         subtitleCues: List<SubtitleCue> = emptyList(),
         subtitleStyle: String = "CLASSIC",
         outputAspectRatio: Float? = null,
-        cropToFill: Boolean = false
+        cropToFill: Boolean = false,
+        sourceAspectRatio: Float? = null,
+        cropPositionX: Float = 0f,
+        cropPositionY: Float = 0f
     ) {
         cancelled = false
         val items = segments.map { seg ->
@@ -65,10 +69,24 @@ class Exporter(private val context: Context) {
                 else cue.copy(startMs = clippedStart - seg.startMs, endMs = clippedEnd - seg.startMs)
             }
             val videoEffects = buildList {
+                if (outputAspectRatio != null && cropToFill && sourceAspectRatio != null && sourceAspectRatio > 0f) {
+                    val visibleWidth = minOf(1f, outputAspectRatio / sourceAspectRatio)
+                    val visibleHeight = minOf(1f, sourceAspectRatio / outputAspectRatio)
+                    val halfWidth = visibleWidth.coerceIn(0.01f, 1f)
+                    val halfHeight = visibleHeight.coerceIn(0.01f, 1f)
+                    val centerX = cropPositionX.coerceIn(-1f, 1f) * (1f - halfWidth)
+                    val centerY = cropPositionY.coerceIn(-1f, 1f) * (1f - halfHeight)
+                    add(Crop(
+                        -halfWidth + centerX,
+                        halfWidth + centerX,
+                        -halfHeight + centerY,
+                        halfHeight + centerY
+                    ))
+                }
                 if (outputAspectRatio != null) {
                     add(Presentation.createForAspectRatio(
                         outputAspectRatio,
-                        if (cropToFill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                        if (cropToFill && sourceAspectRatio == null) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
                         else Presentation.LAYOUT_SCALE_TO_FIT
                     ))
                 }
