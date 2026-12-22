@@ -9,6 +9,36 @@ data class SpeechRegion(
 
 /** Converts per-frame speech probabilities into padded, hysteresis-filtered intervals. */
 object SpeechTimestampBuilder {
+    /** Finds long silent gaps between detected speech regions, including intro/outro silence. */
+    fun silenceGaps(
+        durationMs: Long,
+        regions: List<SpeechRegion>,
+        minGapMs: Long = 400L
+    ): List<Pair<Long, Long>> {
+        val duration = durationMs.coerceAtLeast(0L)
+        if (duration == 0L || regions.isEmpty()) return emptyList()
+        val normalized = regions.mapNotNull {
+            val start = it.startMs.coerceIn(0L, duration)
+            val end = it.endMs.coerceIn(0L, duration)
+            if (end > start) start to end else null
+        }.sortedBy { it.first }
+        val merged = mutableListOf<Pair<Long, Long>>()
+        normalized.forEach { region ->
+            val last = merged.lastOrNull()
+            if (last != null && region.first <= last.second) {
+                merged[merged.lastIndex] = last.first to maxOf(last.second, region.second)
+            } else merged += region
+        }
+        val gaps = mutableListOf<Pair<Long, Long>>()
+        var cursor = 0L
+        merged.forEach { region ->
+            if (region.first - cursor >= minGapMs) gaps += cursor to region.first
+            cursor = maxOf(cursor, region.second)
+        }
+        if (duration - cursor >= minGapMs) gaps += cursor to duration
+        return gaps
+    }
+
     fun build(
         probabilities: List<Float>,
         durationMs: Long,
