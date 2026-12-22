@@ -504,7 +504,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             error = null,
             status = "Сформировано удалений по Silero VAD: ${cuts.size}. Паузы короче 0,4 секунды сохранены. Проверьте каждый фрагмент.",
             canUndo = undoStack.isNotEmpty(),
-            canRedo = redoStack.isNotEmpty()
+            canRedo = false
         ) }
     }
 
