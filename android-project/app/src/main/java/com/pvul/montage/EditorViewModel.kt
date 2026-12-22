@@ -479,6 +479,35 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelSpeechDetection() { vadJob?.cancel() }
 
+    fun createCutsFromSpeech() {
+        val current = _state.value
+        if (current.speechRegions.isEmpty()) {
+            _state.update { it.copy(error = "Сначала выполните анализ Silero VAD.") }
+            return
+        }
+        val gaps = com.pvul.montage.editor.SpeechTimestampBuilder.silenceGaps(
+            current.durationMs, current.speechRegions, minGapMs = 400L
+        )
+        if (gaps.isEmpty()) {
+            _state.update { it.copy(status = "Silero VAD не нашёл пауз длиннее 0,4 секунды для удаления.", error = null) }
+            return
+        }
+        rememberCurrentCuts()
+        val firstId = (current.cuts.maxOfOrNull { it.id } ?: -1) + 1
+        val cuts = gaps.mapIndexed { index, gap -> Cut(firstId + index, gap.first, gap.second) }
+        val pauses = gaps.map { Pause(it.first, it.second) }
+        _state.update { it.copy(
+            mode = EditMode.REMOVE_SILENCE,
+            cuts = cuts,
+            pauses = pauses,
+            savedUri = null,
+            error = null,
+            status = "Сформировано удалений по Silero VAD: ${cuts.size}. Паузы короче 0,4 секунды сохранены. Проверьте каждый фрагмент.",
+            canUndo = undoStack.isNotEmpty(),
+            canRedo = redoStack.isNotEmpty()
+        ) }
+    }
+
     fun detectScenes() {
         val current = _state.value
         val uri = current.videoUri ?: return
