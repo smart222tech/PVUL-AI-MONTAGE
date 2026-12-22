@@ -21,6 +21,8 @@ import com.pvul.montage.editor.SceneMarker
 import com.pvul.montage.editor.AudioWaveformReader
 import com.pvul.montage.export.Exporter
 import com.pvul.montage.export.MediaSaver
+import com.pvul.montage.export.AudioEnvelope
+import com.pvul.montage.export.AudioTimeRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,6 +63,10 @@ data class EditorState(
     val musicUri: Uri? = null,
     val musicVolume: Float = 0.20f,
     val originalVolume: Float = 1.0f,
+    val audioFadeInMs: Long = 250L,
+    val audioFadeOutMs: Long = 350L,
+    val autoDuckingEnabled: Boolean = true,
+    val duckingLevel: Float = 0.25f,
     val outputAspectRatio: String = "ORIGINAL",
     val cropToFill: Boolean = false,
     val cropPositionX: Float = 0f,
@@ -379,6 +385,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(originalVolume = value.coerceIn(0f, 1f)) }
     }
 
+    fun setAudioFadeIn(value: Float) { _state.update { it.copy(audioFadeInMs = value.toLong().coerceIn(0L, 2000L)) } }
+    fun setAudioFadeOut(value: Float) { _state.update { it.copy(audioFadeOutMs = value.toLong().coerceIn(0L, 3000L)) } }
+    fun setAutoDuckingEnabled(enabled: Boolean) { _state.update { it.copy(autoDuckingEnabled = enabled) } }
+    fun setDuckingLevel(value: Float) { _state.update { it.copy(duckingLevel = value.coerceIn(0.05f, 0.8f)) } }
+
     fun addManualCut() {
         val s = _state.value
         if (s.manualEndMs <= s.manualStartMs) {
@@ -554,6 +565,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(error = "Нечего экспортировать: все фрагменты удалены") }
             return
         }
+        val sourceSpeechRanges = when {
+            !s.autoDuckingEnabled -> emptyList()
+            s.subtitleCues.isNotEmpty() -> s.subtitleCues.map { AudioTimeRange(it.startMs, it.endMs) }
+            s.pauses.isNotEmpty() -> AudioEnvelope.speechRangesFromPauses(s.durationMs, s.pauses.map { AudioTimeRange(it.startMs, it.endMs) })
+            else -> emptyList()
+        }
+        val speechRanges = AudioEnvelope.mapRangesToOutput(sourceSpeechRanges, segments.map { AudioTimeRange(it.startMs, it.endMs) })
         _state.update { it.copy(exporting = true, exportProgress = 0, error = null, savedUri = null, status = "Экспорт MP4…") }
         val ex = Exporter(getApplication())
         exporter = ex
@@ -575,6 +593,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             musicUri = s.musicUri,
             musicVolume = s.musicVolume,
             originalVolume = s.originalVolume,
+            fadeInMs = s.audioFadeInMs,
+            fadeOutMs = s.audioFadeOutMs,
+            speechRanges = speechRanges,
+            duckingLevel = s.duckingLevel,
             subtitleStyle = s.subtitleStyle,
             subtitleCues = if (s.burnSubtitlesInVideo) s.subtitleCues else emptyList(),
             outputAspectRatio = when (s.outputAspectRatio) {
