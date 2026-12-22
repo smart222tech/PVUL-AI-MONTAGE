@@ -16,6 +16,8 @@ import com.pvul.montage.editor.SubtitleCue
 import com.pvul.montage.editor.SubtitleLanguage
 import com.pvul.montage.editor.SrtWriter
 import com.pvul.montage.editor.SpeechTranscriber
+import com.pvul.montage.editor.SceneDetector
+import com.pvul.montage.editor.SceneMarker
 import com.pvul.montage.export.Exporter
 import com.pvul.montage.export.MediaSaver
 import kotlinx.coroutines.CancellationException
@@ -38,6 +40,9 @@ data class EditorState(
     val transcriptionProgress: Float = 0f,
     val analysisProgress: Float = 0f,
     val pauses: List<Pause> = emptyList(),
+    val scenes: List<SceneMarker> = emptyList(),
+    val sceneDetecting: Boolean = false,
+    val sceneProgress: Float = 0f,
     val cuts: List<Cut> = emptyList(),
     val thresholdDb: Float? = null,
     val manualStartMs: Long = 0L,
@@ -70,6 +75,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<EditorState> = _state.asStateFlow()
     private var exporter: Exporter? = null
     private var transcriptionJob: Job? = null
+    private var sceneDetectionJob: Job? = null
     private val undoStack = mutableListOf<List<Cut>>()
     private val redoStack = mutableListOf<List<Cut>>()
 
@@ -372,6 +378,42 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(cuts = updated, error = null, savedUri = null,
             status = "Добавлен ручной фрагмент на удаление: ${s.manualStartMs}–${s.manualEndMs} мс.") }
         updateHistoryFlags()
+    }
+
+    fun detectScenes() {
+        val current = _state.value
+        val uri = current.videoUri ?: return
+        if (current.sceneDetecting || current.analyzing || current.transcribing || current.exporting) return
+        _state.update { it.copy(sceneDetecting = true, sceneProgress = 0f, scenes = emptyList(), error = null,
+            status = "Поиск смен сцен: анализ видеокадров…") }
+        sceneDetectionJob = viewModelScope.launch {
+            try {
+                val markers = withContext(Dispatchers.IO) {
+                    SceneDetector.detect(getApplication(), uri, current.durationMs) { progress ->
+                        _state.update { it.copy(sceneProgress = progress) }
+                    }
+                }
+                _state.update { it.copy(
+                    sceneDetecting = false,
+                    sceneProgress = 1f,
+                    scenes = markers,
+                    status = if (markers.isEmpty()) "Анализ завершён: резкие смены сцен не обнаружены."
+                        else "Найдено границ сцен: ${markers.size}. Нажмите на маркер, чтобы перейти к этому моменту.",
+                    error = null
+                ) }
+            } catch (e: CancellationException) {
+                _state.update { it.copy(sceneDetecting = false, status = "Поиск сцен остановлен.", error = null) }
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(sceneDetecting = false, error = "Не удалось проанализировать сцены: ${e.message}") }
+            } finally {
+                sceneDetectionJob = null
+            }
+        }
+    }
+
+    fun cancelSceneDetection() {
+        sceneDetectionJob?.cancel()
     }
 
     fun analyze() {

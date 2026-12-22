@@ -7,6 +7,7 @@ import com.pvul.montage.editor.EditMode
 import com.pvul.montage.editor.Pause
 import com.pvul.montage.editor.SubtitleCue
 import com.pvul.montage.editor.SubtitleLanguage
+import com.pvul.montage.editor.SceneMarker
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,7 +16,7 @@ internal object ProjectStore {
     private const val PREFS = "pvul_project_store"
     private const val LAST_PROJECT = "last_project"
     private const val NAMED_PROJECTS = "named_projects"
-    private const val SCHEMA_VERSION = 3
+    private const val SCHEMA_VERSION = 4
     private const val MAX_NAMED_PROJECTS = 20
 
     fun save(context: Context, state: EditorState) {
@@ -112,6 +113,12 @@ internal object ProjectStore {
         }
         root.put("pauses", pauses)
 
+        val scenes = JSONArray()
+        state.scenes.forEach { scene ->
+            scenes.put(JSONObject().put("timeMs", scene.timeMs).put("score", scene.score.toDouble()))
+        }
+        root.put("scenes", scenes)
+
         val cues = JSONArray()
         state.subtitleCues.forEach { cue ->
             cues.put(JSONObject().put("id", cue.id).put("startMs", cue.startMs)
@@ -136,6 +143,11 @@ internal object ProjectStore {
             val item = pausesJson.getJSONObject(index)
             Pause(item.getLong("startMs"), item.getLong("endMs"))
         }
+        val scenesJson = root.optJSONArray("scenes") ?: JSONArray()
+        val scenes = (0 until scenesJson.length()).map { index ->
+            val item = scenesJson.getJSONObject(index)
+            SceneMarker(item.getLong("timeMs"), item.optDouble("score", 0.0).toFloat().coerceIn(0f, 1f))
+        }
         val cuesJson = root.optJSONArray("subtitleCues") ?: JSONArray()
         val cues = (0 until cuesJson.length()).map { index ->
             val item = cuesJson.getJSONObject(index)
@@ -148,6 +160,7 @@ internal object ProjectStore {
             mode = runCatching { EditMode.valueOf(root.optString("mode")) }
                 .getOrDefault(EditMode.REMOVE_SILENCE),
             pauses = pauses,
+            scenes = scenes,
             cuts = cuts,
             manualStartMs = root.optLong("manualStartMs"),
             manualEndMs = root.optLong("manualEndMs"),

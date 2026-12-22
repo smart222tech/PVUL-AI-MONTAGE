@@ -131,7 +131,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.16.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.18.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -273,6 +273,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         }
 
         Timeline(state = state, onSeek = { ms -> player.seekTo(ms) })
+        SceneDetectionPanel(state = state, vm = vm, onSeek = { ms -> player.seekTo(ms) })
         Text("Длительность: ${fmt(state.durationMs)}", color = PvulMuted, fontSize = 13.sp)
 
         ModeRow(selected = state.mode, onSelect = vm::setMode)
@@ -602,6 +603,63 @@ fun Timeline(state: EditorState, onSeek: (Long) -> Unit) {
                 size = Size(((c.endMs - c.startMs) / total) * size.width, size.height)
             )
         }
+        state.scenes.forEach { scene ->
+            val x = (scene.timeMs / total * size.width).coerceIn(0f, size.width)
+            drawLine(
+                color = Color(0xFFFF6B6B),
+                start = Offset(x, 0f),
+                end = Offset(x, size.height),
+                strokeWidth = 2.dp.toPx()
+            )
+        }
+    }
+}
+
+@Composable
+fun SceneDetectionPanel(state: EditorState, vm: EditorViewModel, onSeek: (Long) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("SCENE DETECTION", fontWeight = FontWeight.Bold, color = PvulViolet)
+        Text("Автоматический поиск границ между кадрами. Маркеры появляются на таймлайне; нажмите на сцену ниже, чтобы перейти к ней.",
+            color = PvulMuted, fontSize = 12.sp)
+        if (state.sceneDetecting) {
+            LinearProgressIndicator(progress = { state.sceneProgress }, modifier = Modifier.fillMaxWidth())
+            Text("Анализ: ${(state.sceneProgress * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+            OutlinedButton(onClick = vm::cancelSceneDetection, modifier = Modifier.fillMaxWidth()) {
+                Text("Остановить поиск сцен")
+            }
+        } else {
+            Button(
+                onClick = vm::detectScenes,
+                enabled = state.videoUri != null && !state.analyzing && !state.transcribing && !state.exporting,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (state.scenes.isEmpty()) "Найти сцены автоматически" else "Повторить анализ сцен") }
+        }
+        if (state.scenes.isNotEmpty()) {
+            Text("Найдено границ: ${state.scenes.size}", fontWeight = FontWeight.SemiBold)
+            state.scenes.take(30).forEachIndexed { index, scene ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { onSeek(scene.timeMs) }
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Сцена ${index + 2}", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    Text(fmt(scene.timeMs), color = PvulMuted, fontSize = 12.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("${(scene.score * 100).toInt()}%", color = PvulViolet, fontSize = 12.sp)
+                }
+            }
+            if (state.scenes.size > 30) {
+                Text("Показаны первые 30 границ. Все маркеры остаются на таймлайне.", color = PvulMuted, fontSize = 11.sp)
+            }
+        }
+        Text("Обработка выполняется локально по разнице соседних кадров. Это быстрый детектор резких склеек, не нейросетевое понимание сюжета.",
+            color = PvulMuted, fontSize = 11.sp)
     }
 }
 
