@@ -48,6 +48,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import com.pvul.montage.R
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -107,6 +110,8 @@ fun HomeScreen(onImport: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Image(painter = painterResource(R.drawable.pvul_logo), contentDescription = "PVUL filmstrip logo", modifier = Modifier.width(112.dp).height(112.dp))
+        Spacer(Modifier.height(12.dp))
         Text("PVUL", fontSize = 56.sp, fontWeight = FontWeight.Black, color = PvulViolet)
         Text("AI MONTAGE", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PvulBlue)
         Spacer(Modifier.height(12.dp))
