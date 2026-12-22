@@ -31,11 +31,12 @@ object SpeechTimestampBuilder {
         }
         val gaps = mutableListOf<Pair<Long, Long>>()
         var cursor = 0L
+        val minimumGap = minGapMs.coerceAtLeast(0L)
         merged.forEach { region ->
-            if (region.first - cursor >= minGapMs) gaps += cursor to region.first
+            if (region.first - cursor >= minimumGap) gaps += cursor to region.first
             cursor = maxOf(cursor, region.second)
         }
-        if (duration - cursor >= minGapMs) gaps += cursor to duration
+        if (duration - cursor >= minimumGap) gaps += cursor to duration
         return gaps
     }
 
@@ -50,6 +51,18 @@ object SpeechTimestampBuilder {
         paddingMs: Long = 30L
     ): List<SpeechRegion> {
         if (probabilities.isEmpty() || durationMs <= 0L) return emptyList()
+
+        // Audio decoders can emit a few padded samples beyond the container's reported
+        // duration. Ignore VAD frames that start outside the actual video timeline.
+        val frameDuration = frameMs.coerceAtLeast(1L)
+        val frameCount = (((durationMs - 1L) / frameDuration) + 1L)
+            .coerceAtMost(probabilities.size.toLong())
+            .toInt()
+        if (frameCount == 0) return emptyList()
+
+        val minimumSpeech = minSpeechMs.coerceAtLeast(0L)
+        val minimumSilence = minSilenceMs.coerceAtLeast(0L)
+        val padding = paddingMs.coerceAtLeast(0L)
         val regions = mutableListOf<SpeechRegion>()
         var activeStart: Long? = null
         var silenceStart: Long? = null
@@ -59,9 +72,9 @@ object SpeechTimestampBuilder {
         fun closeRegion(endMs: Long) {
             val start = activeStart ?: return
             val cleanEnd = endMs.coerceIn(start, durationMs)
-            if (cleanEnd - start >= minSpeechMs) {
-                val paddedStart = (start - paddingMs).coerceAtLeast(0L)
-                val paddedEnd = (cleanEnd + paddingMs).coerceAtMost(durationMs)
+            if (cleanEnd - start >= minimumSpeech) {
+                val paddedStart = (start - padding).coerceAtLeast(0L)
+                val paddedEnd = (cleanEnd + padding).coerceAtMost(durationMs)
                 regions += SpeechRegion(
                     paddedStart,
                     paddedEnd,
@@ -74,9 +87,9 @@ object SpeechTimestampBuilder {
             confidenceCount = 0
         }
 
-        probabilities.forEachIndexed { index, raw ->
+        probabilities.take(frameCount).forEachIndexed { index, raw ->
             val probability = raw.coerceIn(0f, 1f)
-            val time = index * frameMs
+            val time = index.toLong() * frameDuration
             if (activeStart == null) {
                 if (probability >= threshold) {
                     activeStart = time
@@ -86,7 +99,7 @@ object SpeechTimestampBuilder {
             } else {
                 if (probability < negativeThreshold) {
                     if (silenceStart == null) silenceStart = time
-                    if (time - silenceStart!! >= minSilenceMs) {
+                    if (time - silenceStart!! >= minimumSilence) {
                         closeRegion(silenceStart!!)
                     }
                 } else {
@@ -96,7 +109,9 @@ object SpeechTimestampBuilder {
                 }
             }
         }
-        if (activeStart != null) closeRegion(silenceStart ?: minOf(durationMs, probabilities.size * frameMs))
+        if (activeStart != null) {
+            closeRegion(silenceStart ?: minOf(durationMs, frameCount.toLong() * frameDuration))
+        }
         return regions
     }
 }
