@@ -16,7 +16,7 @@ internal object ProjectStore {
     private const val PREFS = "pvul_project_store"
     private const val LAST_PROJECT = "last_project"
     private const val NAMED_PROJECTS = "named_projects"
-    private const val SCHEMA_VERSION = 4
+    private const val SCHEMA_VERSION = 5
     private const val MAX_NAMED_PROJECTS = 20
 
     fun save(context: Context, state: EditorState) {
@@ -95,6 +95,10 @@ internal object ProjectStore {
             .put("musicUri", state.musicUri?.toString())
             .put("musicVolume", state.musicVolume.toDouble())
             .put("originalVolume", state.originalVolume.toDouble())
+            .put("audioFadeInMs", state.audioFadeInMs)
+            .put("audioFadeOutMs", state.audioFadeOutMs)
+            .put("autoDuckingEnabled", state.autoDuckingEnabled)
+            .put("duckingLevel", state.duckingLevel.toDouble())
             .put("outputAspectRatio", state.outputAspectRatio)
             .put("cropToFill", state.cropToFill)
             .put("cropPositionX", state.cropPositionX.toDouble())
@@ -176,6 +180,10 @@ internal object ProjectStore {
             musicUri = root.optString("musicUri").takeIf { it.isNotBlank() && it != "null" }?.let(Uri::parse),
             musicVolume = root.optDouble("musicVolume", 0.20).toFloat().coerceIn(0f, 1f),
             originalVolume = root.optDouble("originalVolume", 1.0).toFloat().coerceIn(0f, 1f),
+            audioFadeInMs = root.optLong("audioFadeInMs", 250L).coerceIn(0L, 2000L),
+            audioFadeOutMs = root.optLong("audioFadeOutMs", 350L).coerceIn(0L, 3000L),
+            autoDuckingEnabled = root.optBoolean("autoDuckingEnabled", true),
+            duckingLevel = root.optDouble("duckingLevel", 0.25).toFloat().coerceIn(0.05f, 0.8f),
             outputAspectRatio = root.optString("outputAspectRatio", "ORIGINAL").takeIf { it in setOf("ORIGINAL", "9:16", "16:9", "1:1") } ?: "ORIGINAL",
             cropToFill = root.optBoolean("cropToFill", false),
             cropPositionX = root.optDouble("cropPositionX", 0.0).toFloat().coerceIn(-1f, 1f),
