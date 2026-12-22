@@ -58,9 +58,6 @@ object SpeechTimestampBuilder {
                     if (silenceStart == null) silenceStart = time
                     if (time - silenceStart!! >= minSilenceMs) {
                         closeRegion(silenceStart!!)
-                    } else {
-                        confidenceSum += probability
-                        confidenceCount++
                     }
                 } else {
                     silenceStart = null
