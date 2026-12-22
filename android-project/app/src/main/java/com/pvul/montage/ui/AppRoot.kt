@@ -132,7 +132,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.22.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.23.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
