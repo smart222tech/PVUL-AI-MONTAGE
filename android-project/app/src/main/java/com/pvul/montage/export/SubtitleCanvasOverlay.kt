@@ -13,7 +13,8 @@ import com.pvul.montage.editor.SubtitleCue
 /** Draws time-ranged subtitles directly into exported video frames. Times are relative to one kept segment. */
 @UnstableApi
 class SubtitleCanvasOverlay(
-    private val cues: List<SubtitleCue>
+    private val cues: List<SubtitleCue>,
+    private val style: String = "CLASSIC"
 ) : CanvasOverlay(true) {
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
@@ -37,7 +38,7 @@ class SubtitleCanvasOverlay(
         val cue = cues.firstOrNull { timeMs >= it.startMs && timeMs < it.endMs } ?: return
         val width = canvas.width.coerceAtLeast(1)
         val maxTextWidth = (width * 0.84f).toInt().coerceAtLeast(1)
-        val textSize = (width * 0.043f).coerceIn(24f, 64f)
+        val textSize = (width * (if (style == "CINEMA") 0.052f else 0.043f)).coerceIn(24f, 80f)
         textPaint.textSize = textSize
         strokePaint.textSize = textSize
 
@@ -50,7 +51,10 @@ class SubtitleCanvasOverlay(
         val bottom = canvas.height * 0.91f
         val top = bottom - layout.height - textSize * 0.55f
         val rect = RectF(left - textSize * 0.28f, top, left + maxTextWidth + textSize * 0.28f, bottom + textSize * 0.12f)
-        canvas.drawRoundRect(rect, textSize * 0.22f, textSize * 0.22f, backgroundPaint)
+        if (style != "MINIMAL") {
+            backgroundPaint.color = if (style == "CINEMA") 0xE6000000.toInt() else 0xB8000000.toInt()
+            canvas.drawRoundRect(rect, textSize * 0.22f, textSize * 0.22f, backgroundPaint)
+        }
         canvas.save()
         canvas.translate(left, top + textSize * 0.22f)
         layout.draw(canvas)
