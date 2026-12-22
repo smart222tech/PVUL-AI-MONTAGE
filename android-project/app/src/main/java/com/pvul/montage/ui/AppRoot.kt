@@ -132,7 +132,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.20.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.22.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -284,6 +284,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
             onSetEnd = vm::setManualEnd
         )
         SceneDetectionPanel(state = state, vm = vm, onSeek = { ms -> player.seekTo(ms) })
+        SpeechDetectionPanel(state = state, vm = vm, onSeek = { ms -> player.seekTo(ms) })
         Text("Длительность: ${fmt(state.durationMs)}", color = PvulMuted, fontSize = 13.sp)
 
         ModeRow(selected = state.mode, onSelect = vm::setMode)
@@ -793,6 +794,53 @@ fun SceneDetectionPanel(state: EditorState, vm: EditorViewModel, onSeek: (Long) 
         }
         Text("Обработка выполняется локально по разнице соседних кадров. Это быстрый детектор резких склеек, не нейросетевое понимание сюжета.",
             color = PvulMuted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+fun SpeechDetectionPanel(state: EditorState, vm: EditorViewModel, onSeek: (Long) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("SILERO VAD · SPEECH DETECTION", fontWeight = FontWeight.Bold, color = PvulViolet)
+        Text("Нейросеть анализирует речь локально на устройстве и отмечает реальные речевые интервалы, а не только громкие звуки.", color = PvulMuted, fontSize = 12.sp)
+        if (state.vadRunning) {
+            if (state.vadModelProgress < 1f) {
+                Text("Загрузка модели: ${(state.vadModelProgress * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+                LinearProgressIndicator(progress = { state.vadModelProgress }, modifier = Modifier.fillMaxWidth())
+            } else {
+                Text("Анализ аудио: ${(state.vadProgress * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+                LinearProgressIndicator(progress = { state.vadProgress }, modifier = Modifier.fillMaxWidth())
+            }
+            OutlinedButton(onClick = vm::cancelSpeechDetection, modifier = Modifier.fillMaxWidth()) { Text("Остановить Silero VAD") }
+        } else {
+            Button(
+                onClick = vm::detectSpeech,
+                enabled = state.videoUri != null && !state.analyzing && !state.transcribing && !state.exporting,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (state.speechRegions.isEmpty()) "Найти речь · Silero VAD" else "Повторить анализ речи") }
+        }
+        if (state.speechRegions.isNotEmpty()) {
+            Text("Найдено речевых фрагментов: ${state.speechRegions.size}", fontWeight = FontWeight.SemiBold)
+            state.speechRegions.take(24).forEachIndexed { index, region ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { onSeek(region.startMs) }
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Речь ${index + 1}", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    Text("${fmt(region.startMs)} – ${fmt(region.endMs)}", color = PvulMuted, fontSize = 11.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${(region.confidence * 100).toInt()}%", color = PvulViolet, fontSize = 11.sp)
+                }
+            }
+            if (state.speechRegions.size > 24) Text("Показаны первые 24 фрагмента.", color = PvulMuted, fontSize = 11.sp)
+        }
+        Text("Модель Silero VAD v6.2.1 (~2,2 МБ) загружается один раз, проверяется по SHA-256 и затем работает офлайн. Первый запуск требует интернет.", color = PvulMuted, fontSize = 11.sp)
     }
 }
 
