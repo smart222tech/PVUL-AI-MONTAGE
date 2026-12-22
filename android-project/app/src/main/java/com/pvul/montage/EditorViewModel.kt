@@ -48,6 +48,7 @@ data class EditorState(
     val subtitleLanguage: SubtitleLanguage = SubtitleLanguage.RU,
     val subtitleCues: List<SubtitleCue> = emptyList(),
     val burnSubtitlesInVideo: Boolean = true,
+    val subtitleStyle: String = "CLASSIC",
     val musicUri: Uri? = null,
     val musicVolume: Float = 0.20f,
     val originalVolume: Float = 1.0f,
@@ -270,6 +271,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(cropToFill = enabled) }
     }
 
+    fun setSubtitleStyle(style: String) {
+        if (style in listOf("CLASSIC", "MINIMAL", "CINEMA")) _state.update { it.copy(subtitleStyle = style) }
+    }
+
     fun setBurnSubtitlesInVideo(enabled: Boolean) {
         _state.update { it.copy(burnSubtitlesInVideo = enabled) }
     }
@@ -465,6 +470,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             musicUri = s.musicUri,
             musicVolume = s.musicVolume,
             originalVolume = s.originalVolume,
+            subtitleStyle = s.subtitleStyle,
             subtitleCues = if (s.burnSubtitlesInVideo) s.subtitleCues else emptyList(),
             outputAspectRatio = when (s.outputAspectRatio) {
                 "9:16" -> 9f / 16f
