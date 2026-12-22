@@ -90,6 +90,7 @@ internal object ProjectStore {
             .put("subtitleText", state.subtitleText)
             .put("subtitleLanguage", state.subtitleLanguage.name)
             .put("burnSubtitlesInVideo", state.burnSubtitlesInVideo)
+            .put("subtitleStyle", state.subtitleStyle)
             .put("musicUri", state.musicUri?.toString())
             .put("musicVolume", state.musicVolume.toDouble())
             .put("originalVolume", state.originalVolume.toDouble())
@@ -156,6 +157,7 @@ internal object ProjectStore {
             }.getOrDefault(SubtitleLanguage.RU),
             subtitleCues = cues,
             burnSubtitlesInVideo = root.optBoolean("burnSubtitlesInVideo", true),
+            subtitleStyle = root.optString("subtitleStyle", "CLASSIC").takeIf { it in listOf("CLASSIC", "MINIMAL", "CINEMA") } ?: "CLASSIC",
             musicUri = root.optString("musicUri").takeIf { it.isNotBlank() && it != "null" }?.let(Uri::parse),
             musicVolume = root.optDouble("musicVolume", 0.20).toFloat().coerceIn(0f, 1f),
             originalVolume = root.optDouble("originalVolume", 1.0).toFloat().coerceIn(0f, 1f),
