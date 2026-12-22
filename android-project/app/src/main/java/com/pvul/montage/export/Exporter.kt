@@ -46,6 +46,10 @@ class Exporter(private val context: Context) {
         musicUri: Uri? = null,
         musicVolume: Float = 0.20f,
         originalVolume: Float = 1.0f,
+        fadeInMs: Long = 250L,
+        fadeOutMs: Long = 350L,
+        speechRanges: List<AudioTimeRange> = emptyList(),
+        duckingLevel: Float = 0.25f,
         subtitleCues: List<SubtitleCue> = emptyList(),
         subtitleStyle: String = "CLASSIC",
         outputAspectRatio: Float? = null,
@@ -61,7 +65,10 @@ class Exporter(private val context: Context) {
                 .setEndPositionMs(seg.endMs)
                 .build()
             val mediaItem = MediaItem.Builder().setUri(source).setClippingConfiguration(clip).build()
-            val audioProcessors = if (originalVolume < 0.999f) listOf(ToInt16PcmAudioProcessor(), PcmGainProcessor(originalVolume)) else emptyList()
+            val audioProcessors = listOf(
+                ToInt16PcmAudioProcessor(),
+                PcmEnvelopeProcessor(originalVolume, seg.endMs - seg.startMs, fadeInMs, fadeOutMs)
+            )
             val segmentCues = subtitleCues.mapNotNull { cue ->
                 val clippedStart = maxOf(cue.startMs, seg.startMs)
                 val clippedEnd = minOf(cue.endMs, seg.endMs)
@@ -101,8 +108,17 @@ class Exporter(private val context: Context) {
         val videoSequence = EditedMediaItemSequence(items)
         val sequences = mutableListOf(videoSequence)
         if (musicUri != null && musicVolume > 0f) {
+            val outputDurationMs = segments.sumOf { (it.endMs - it.startMs).coerceAtLeast(0L) }
+            val musicProcessor = PcmEnvelopeProcessor(
+                gain = musicVolume,
+                durationMs = outputDurationMs,
+                fadeInMs = fadeInMs,
+                fadeOutMs = fadeOutMs,
+                duckRanges = speechRanges,
+                duckGain = duckingLevel
+            )
             val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
-                .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), PcmGainProcessor(musicVolume)), emptyList()))
+                .setEffects(Effects(listOf(ToInt16PcmAudioProcessor(), musicProcessor), emptyList()))
                 .build()
             val musicSequence = EditedMediaItemSequence(listOf(musicItem), /* isLooping= */ true)
             sequences += musicSequence
