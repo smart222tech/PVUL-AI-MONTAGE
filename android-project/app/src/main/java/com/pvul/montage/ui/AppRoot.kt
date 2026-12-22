@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +66,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 import com.pvul.montage.EditorState
 import com.pvul.montage.EditorViewModel
 import com.pvul.montage.editor.Cut
@@ -133,11 +135,13 @@ fun HomeScreen(onImport: () -> Unit) {
     }
 }
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> Unit, onExportSubtitles: () -> Unit, onPickMusic: () -> Unit) {
     val context = LocalContext.current
     val player = remember { ExoPlayer.Builder(context).build() }
     var playbackPositionMs by remember { mutableStateOf(0L) }
+    var sourceAspectRatio by remember { mutableStateOf(16f / 9f) }
     var projectName by remember { mutableStateOf("") }
     DisposableEffect(Unit) {
         onDispose { player.release() }
@@ -151,6 +155,12 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
     LaunchedEffect(player, state.videoUri) {
         while (true) {
             playbackPositionMs = player.currentPosition.coerceAtLeast(0L)
+            val size = player.videoSize
+            if (size.width > 0 && size.height > 0) {
+                sourceAspectRatio = if (size.unappliedRotationDegrees == 90 || size.unappliedRotationDegrees == 270) {
+                    size.height.toFloat() / size.width.toFloat()
+                } else size.width.toFloat() / size.height.toFloat()
+            }
             delay(100)
         }
     }
@@ -181,57 +191,84 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(16.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
         ) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        this.player = player
-                        useController = true
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-            if (state.outputAspectRatio != "ORIGINAL") {
-                val ratio = when (state.outputAspectRatio) {
-                    "9:16" -> 9f / 16f
-                    "1:1" -> 1f
-                    else -> 16f / 9f
-                }
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val frameWidth = minOf(size.width, size.height * ratio)
-                    val frameHeight = frameWidth / ratio
-                    val maxShiftX = (size.width - frameWidth) / 2f
-                    val maxShiftY = (size.height - frameHeight) / 2f
-                    val left = maxShiftX + state.cropPositionX * maxShiftX
-                    val top = maxShiftY + state.cropPositionY * maxShiftY
-                    val shade = Color.Black.copy(alpha = 0.48f)
-                    if (left > 0f) {
-                        drawRect(shade, Offset.Zero, Size(left, size.height))
-                        drawRect(shade, Offset(left + frameWidth, 0f), Size(left, size.height))
-                    }
-                    if (top > 0f) {
-                        drawRect(shade, Offset(left, 0f), Size(frameWidth, top))
-                        drawRect(shade, Offset(left, top + frameHeight), Size(frameWidth, top))
-                    }
-                    drawRect(Color.White.copy(alpha = 0.85f), Offset(left, top),
-                        Size(frameWidth, frameHeight), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-                }
-            }
-            state.subtitleCues.firstOrNull {
-                playbackPositionMs >= it.startMs && playbackPositionMs <= it.endMs && it.text.isNotBlank()
-            }?.let { cue ->
-                Text(
-                    text = cue.text,
-                    color = Color.White,
-                    fontSize = if (state.subtitleStyle == "CINEMA") 20.sp else 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
+            val previewRatio = when (state.outputAspectRatio) {
+                "9:16" -> 9f / 16f
+                "16:9" -> 16f / 9f
+                "1:1" -> 1f
+                else -> sourceAspectRatio
+            }.coerceIn(0.25f, 4f)
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val frameWidth = if (maxWidth / maxHeight > previewRatio) maxHeight * previewRatio else maxWidth
+                val frameHeight = frameWidth / previewRatio
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(18.dp)
-                        .background(Color.Black.copy(alpha = if (state.subtitleStyle == "MINIMAL") 0f else 0.78f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                )
+                        .width(frameWidth)
+                        .height(frameHeight)
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black)
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                this.player = player
+                                useController = true
+                                setResizeMode(
+                                    if (state.cropToFill && state.outputAspectRatio != "ORIGINAL")
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                    else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                )
+                            }
+                        },
+                        update = { playerView ->
+                            playerView.setResizeMode(
+                                if (state.cropToFill && state.outputAspectRatio != "ORIGINAL")
+                                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            )
+                            playerView.post {
+                                val viewWidth = playerView.width.toFloat()
+                                val viewHeight = playerView.height.toFloat()
+                                if (viewWidth > 0f && viewHeight > 0f) {
+                                    val overflowX = if (sourceAspectRatio > previewRatio)
+                                        ((viewHeight * sourceAspectRatio) - viewWidth).coerceAtLeast(0f) / 2f else 0f
+                                    val overflowY = if (sourceAspectRatio < previewRatio)
+                                        ((viewWidth / sourceAspectRatio) - viewHeight).coerceAtLeast(0f) / 2f else 0f
+                                    playerView.videoSurfaceView?.apply {
+                                        translationX = if (state.cropToFill) -state.cropPositionX * overflowX else 0f
+                                        translationY = if (state.cropToFill) -state.cropPositionY * overflowY else 0f
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(
+                            Color.White.copy(alpha = 0.7f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                        )
+                    }
+                    state.subtitleCues.firstOrNull {
+                        playbackPositionMs >= it.startMs && playbackPositionMs <= it.endMs && it.text.isNotBlank()
+                    }?.let { cue ->
+                        Text(
+                            text = cue.text,
+                            color = Color.White,
+                            fontSize = if (state.subtitleStyle == "CINEMA") 20.sp else 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(18.dp)
+                                .background(Color.Black.copy(alpha = if (state.subtitleStyle == "MINIMAL") 0f else 0.78f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        )
+                    }
+                }
             }
         }
 
