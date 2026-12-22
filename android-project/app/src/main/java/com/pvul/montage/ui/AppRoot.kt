@@ -444,7 +444,7 @@ fun MusicPanel(state: EditorState, vm: EditorViewModel, onPickMusic: () -> Unit)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Автоматический Ducking", fontSize = 13.sp)
-                Text("При речи музыка приглушается; интервалы берутся из субтитров или найденных пауз.", color = PvulMuted, fontSize = 11.sp)
+                Text("При речи музыка приглушается; интервалы берутся из Silero VAD, субтитров или найденных пауз.", color = PvulMuted, fontSize = 11.sp)
             }
             Switch(checked = state.autoDuckingEnabled, onCheckedChange = vm::setAutoDuckingEnabled)
         }
@@ -613,6 +613,13 @@ fun Timeline(state: EditorState, onSeek: (Long) -> Unit) {
             }
     ) {
         val total = state.durationMs.toFloat().coerceAtLeast(1f)
+        state.speechRegions.forEach { region ->
+            drawRect(
+                color = Color(0xFF22C55E).copy(alpha = 0.20f),
+                topLeft = Offset(region.startMs / total * size.width, 0f),
+                size = Size(((region.endMs - region.startMs) / total) * size.width, size.height)
+            )
+        }
         state.pauses.forEach { p ->
             drawRect(
                 color = PvulBlue.copy(alpha = 0.35f),
@@ -714,7 +721,11 @@ fun WaveformPanel(
                     val x = (index + 0.5f) * step
                     val halfHeight = (level.coerceIn(0f, 1f) * size.height * 0.44f).coerceAtLeast(1.dp.toPx())
                     drawLine(
-                        color = if (state.mode == EditMode.MANUAL && x in startX..endX) PvulViolet else PvulBlue,
+                        color = when {
+                            state.mode == EditMode.MANUAL && x in startX..endX -> PvulViolet
+                            state.speechRegions.any { time -> x / size.width * state.durationMs in time.startMs.toFloat()..time.endMs.toFloat() } -> Color(0xFF22C55E)
+                            else -> PvulBlue
+                        },
                         start = Offset(x, centerY - halfHeight),
                         end = Offset(x, centerY + halfHeight),
                         strokeWidth = (step * 0.72f).coerceAtLeast(1.dp.toPx()),
@@ -839,8 +850,11 @@ fun SpeechDetectionPanel(state: EditorState, vm: EditorViewModel, onSeek: (Long)
                 }
             }
             if (state.speechRegions.size > 24) Text("Показаны первые 24 фрагмента.", color = PvulMuted, fontSize = 11.sp)
+            Button(onClick = vm::createCutsFromSpeech, modifier = Modifier.fillMaxWidth()) {
+                Text("Сформировать удаления по паузам VAD")
+            }
         }
-        Text("Модель Silero VAD v6.2.1 (~2,2 МБ) загружается один раз, проверяется по SHA-256 и затем работает офлайн. Первый запуск требует интернет.", color = PvulMuted, fontSize = 11.sp)
+        Text("Зелёные участки на таймлайне и звуковой волне — обнаруженная речь. Можно автоматически сформировать удаления из пауз длиннее 0,4 секунды. Модель Silero VAD v6.2.1 (~2,2 МБ) загружается один раз, проверяется по SHA-256 и затем работает офлайн.", color = PvulMuted, fontSize = 11.sp)
     }
 }
 
