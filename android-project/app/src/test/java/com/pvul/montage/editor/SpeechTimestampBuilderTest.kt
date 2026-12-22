@@ -23,6 +23,27 @@ class SpeechTimestampBuilderTest {
         assertTrue(SpeechTimestampBuilder.build(probabilities, 1000L).isEmpty())
     }
 
+    @Test fun silenceGapsIncludeOnlyLongIntroMiddleAndOutroPauses() {
+        val gaps = SpeechTimestampBuilder.silenceGaps(
+            2000L,
+            listOf(
+                SpeechRegion(100L, 500L, 0.9f),
+                SpeechRegion(1000L, 1500L, 0.8f)
+            ),
+            minGapMs = 400L
+        )
+        assertEquals(listOf(500L to 1000L, 1500L to 2000L), gaps)
+    }
+
+    @Test fun silenceGapsIgnoreShortPausesAndMergeOverlappingSpeech() {
+        val gaps = SpeechTimestampBuilder.silenceGaps(
+            1200L,
+            listOf(SpeechRegion(0L, 500L, 0.9f), SpeechRegion(450L, 900L, 0.8f)),
+            minGapMs = 400L
+        )
+        assertTrue(gaps.isEmpty())
+    }
+
     @Test fun shortProbabilityDipDoesNotSplitSpeech() {
         val probabilities = List(40) { index ->
             when (index) {
