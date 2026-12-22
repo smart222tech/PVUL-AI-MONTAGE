@@ -8,6 +8,7 @@ import com.pvul.montage.editor.Pause
 import com.pvul.montage.editor.SubtitleCue
 import com.pvul.montage.editor.SubtitleLanguage
 import com.pvul.montage.editor.SceneMarker
+import com.pvul.montage.editor.SpeechRegion
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -16,7 +17,7 @@ internal object ProjectStore {
     private const val PREFS = "pvul_project_store"
     private const val LAST_PROJECT = "last_project"
     private const val NAMED_PROJECTS = "named_projects"
-    private const val SCHEMA_VERSION = 5
+    private const val SCHEMA_VERSION = 6
     private const val MAX_NAMED_PROJECTS = 20
 
     fun save(context: Context, state: EditorState) {
@@ -123,6 +124,13 @@ internal object ProjectStore {
         }
         root.put("scenes", scenes)
 
+        val speech = JSONArray()
+        state.speechRegions.forEach { region ->
+            speech.put(JSONObject().put("startMs", region.startMs).put("endMs", region.endMs)
+                .put("confidence", region.confidence.toDouble()))
+        }
+        root.put("speechRegions", speech)
+
         val cues = JSONArray()
         state.subtitleCues.forEach { cue ->
             cues.put(JSONObject().put("id", cue.id).put("startMs", cue.startMs)
@@ -152,6 +160,12 @@ internal object ProjectStore {
             val item = scenesJson.getJSONObject(index)
             SceneMarker(item.getLong("timeMs"), item.optDouble("score", 0.0).toFloat().coerceIn(0f, 1f))
         }
+        val speechJson = root.optJSONArray("speechRegions") ?: JSONArray()
+        val speechRegions = (0 until speechJson.length()).map { index ->
+            val item = speechJson.getJSONObject(index)
+            SpeechRegion(item.getLong("startMs"), item.getLong("endMs"),
+                item.optDouble("confidence", 0.0).toFloat().coerceIn(0f, 1f))
+        }
         val cuesJson = root.optJSONArray("subtitleCues") ?: JSONArray()
         val cues = (0 until cuesJson.length()).map { index ->
             val item = cuesJson.getJSONObject(index)
@@ -165,6 +179,7 @@ internal object ProjectStore {
                 .getOrDefault(EditMode.REMOVE_SILENCE),
             pauses = pauses,
             scenes = scenes,
+            speechRegions = speechRegions,
             cuts = cuts,
             manualStartMs = root.optLong("manualStartMs"),
             manualEndMs = root.optLong("manualEndMs"),
