@@ -436,7 +436,20 @@ fun MusicPanel(state: EditorState, vm: EditorViewModel, onPickMusic: () -> Unit)
         Slider(value = state.musicVolume, onValueChange = vm::setMusicVolume, valueRange = 0f..1f)
         Text("Оригинальный звук: ${(state.originalVolume * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
         Slider(value = state.originalVolume, onValueChange = vm::setOriginalVolume, valueRange = 0f..1f)
-        Text("Музыка накладывается на оригинальный звук, автоматически повторяется до конца видео и сводится при экспорте MP4.", color = PvulMuted, fontSize = 11.sp)
+        Text("Fade In: ${state.audioFadeInMs} мс", color = PvulMuted, fontSize = 12.sp)
+        Slider(value = state.audioFadeInMs.toFloat(), onValueChange = vm::setAudioFadeIn, valueRange = 0f..2000f)
+        Text("Fade Out: ${state.audioFadeOutMs} мс", color = PvulMuted, fontSize = 12.sp)
+        Slider(value = state.audioFadeOutMs.toFloat(), onValueChange = vm::setAudioFadeOut, valueRange = 0f..3000f)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Автоматический Ducking", fontSize = 13.sp)
+                Text("При речи музыка приглушается; интервалы берутся из субтитров или найденных пауз.", color = PvulMuted, fontSize = 11.sp)
+            }
+            Switch(checked = state.autoDuckingEnabled, onCheckedChange = vm::setAutoDuckingEnabled)
+        }
+        Text("Уровень музыки во время речи: ${(state.duckingLevel * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+        Slider(value = state.duckingLevel, onValueChange = vm::setDuckingLevel, valueRange = 0.05f..0.8f, enabled = state.autoDuckingEnabled)
+        Text("Fade применяется к началу и концу исходных сегментов и фоновой музыки. Ducking использует таймкоды субтитров; если их нет — интервалы речи оцениваются по результатам анализа пауз. Без таких данных музыка не приглушается автоматически.", color = PvulMuted, fontSize = 11.sp)
     }
 }
 
