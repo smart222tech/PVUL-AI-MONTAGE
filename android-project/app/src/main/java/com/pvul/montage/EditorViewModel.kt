@@ -197,11 +197,17 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setManualStart(value: Float) {
-        _state.update { s -> s.copy(manualStartMs = value.toLong().coerceIn(0L, s.durationMs - 1L)) }
+        _state.update { s ->
+            val latestStart = (s.manualEndMs - 1L).coerceAtLeast(0L)
+            s.copy(manualStartMs = value.toLong().coerceIn(0L, latestStart))
+        }
     }
 
     fun setManualEnd(value: Float) {
-        _state.update { s -> s.copy(manualEndMs = value.toLong().coerceIn(1L, s.durationMs)) }
+        _state.update { s ->
+            val earliestEnd = (s.manualStartMs + 1L).coerceAtMost(s.durationMs)
+            s.copy(manualEndMs = value.toLong().coerceIn(earliestEnd, s.durationMs.coerceAtLeast(earliestEnd)))
+        }
     }
 
 

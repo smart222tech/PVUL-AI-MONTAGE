@@ -1,4 +1,4 @@
-# PVUL AI MONTAGE v0.19.0
+# PVUL AI MONTAGE v0.20.0
 
 Нативное Android-приложение на Kotlin + Jetpack Compose + Media3.
 
@@ -67,7 +67,7 @@ gradle assembleDebug
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions автоматически запускает тесты, собирает debug APK и публикует artifact **PVUL-AI-MONTAGE-v0.19.0-debug**.
+GitHub Actions автоматически запускает тесты, собирает debug APK и публикует artifact **PVUL-AI-MONTAGE-v0.20.0-debug**.
 
 Минимум Android 8.0 (API 26). Основное тестовое устройство — Samsung Galaxy S23+.
 

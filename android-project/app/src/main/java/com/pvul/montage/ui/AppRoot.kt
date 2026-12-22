@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,7 +132,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.18.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.20.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -278,7 +279,9 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
             playbackPositionMs = playbackPositionMs,
             onSeek = { ms -> player.seekTo(ms) },
             onBuild = vm::buildAudioWaveform,
-            onCancel = vm::cancelWaveformBuild
+            onCancel = vm::cancelWaveformBuild,
+            onSetStart = vm::setManualStart,
+            onSetEnd = vm::setManualEnd
         )
         SceneDetectionPanel(state = state, vm = vm, onSeek = { ms -> player.seekTo(ms) })
         Text("Длительность: ${fmt(state.durationMs)}", color = PvulMuted, fontSize = 13.sp)
@@ -628,7 +631,9 @@ fun WaveformPanel(
     playbackPositionMs: Long,
     onSeek: (Long) -> Unit,
     onBuild: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onSetStart: (Float) -> Unit,
+    onSetEnd: (Float) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
@@ -662,6 +667,26 @@ fun WaveformPanel(
                             }
                         }
                     }
+                    .pointerInput(state.durationMs, state.waveformLevels, state.mode, state.manualStartMs, state.manualEndMs) {
+                        var draggingStart = true
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                if (state.mode == EditMode.MANUAL && size.width > 0) {
+                                    val startX = state.manualStartMs.toFloat() / state.durationMs.coerceAtLeast(1L) * size.width
+                                    val endX = state.manualEndMs.toFloat() / state.durationMs.coerceAtLeast(1L) * size.width
+                                    draggingStart = kotlin.math.abs(offset.x - startX) <= kotlin.math.abs(offset.x - endX)
+                                }
+                            },
+                            onDrag = { change, _ ->
+                                if (state.mode == EditMode.MANUAL && state.durationMs > 0L && size.width > 0) {
+                                    change.consume()
+                                    val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                                    val timeMs = fraction * state.durationMs
+                                    if (draggingStart) onSetStart(timeMs) else onSetEnd(timeMs)
+                                }
+                            }
+                        )
+                    }
             ) {
                 val total = state.durationMs.toFloat().coerceAtLeast(1f)
                 val startX = (state.manualStartMs / total * size.width).coerceIn(0f, size.width)
@@ -682,8 +707,15 @@ fun WaveformPanel(
                         cap = androidx.compose.ui.graphics.StrokeCap.Round
                     )
                 }
+                if (state.mode == EditMode.MANUAL) {
+                    listOf(startX, endX).forEach { handleX ->
+                        drawLine(Color.White, Offset(handleX, 0f), Offset(handleX, size.height), 3.dp.toPx())
+                        drawCircle(Color.White, 7.dp.toPx(), Offset(handleX, size.height / 2f))
+                        drawCircle(PvulViolet, 4.dp.toPx(), Offset(handleX, size.height / 2f))
+                    }
+                }
                 val playheadX = (playbackPositionMs / total * size.width).coerceIn(0f, size.width)
-                drawLine(Color.White, Offset(playheadX, 0f), Offset(playheadX, size.height), 2.dp.toPx())
+                drawLine(Color(0xFFFFD166), Offset(playheadX, 0f), Offset(playheadX, size.height), 2.dp.toPx())
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("0:00", color = PvulMuted, fontSize = 11.sp)
@@ -697,7 +729,7 @@ fun WaveformPanel(
             }
         }
         Text(
-            "Волна строится локально по декодированному PCM. Она помогает визуально находить речь и пики, но пока не заменяет точное выделение диапазона.",
+            if (state.mode == EditMode.MANUAL) "Перетаскивайте белые маркеры начала и конца прямо на волне. Ближайшая граница следует за пальцем; нажатием можно переместить позицию воспроизведения." else "Волна строится локально по декодированному PCM. Нажмите на неё, чтобы перейти к нужному времени.",
             color = PvulMuted, fontSize = 11.sp
         )
     }
