@@ -129,7 +129,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.14.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.16.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -200,8 +200,10 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val frameWidth = minOf(size.width, size.height * ratio)
                     val frameHeight = frameWidth / ratio
-                    val left = (size.width - frameWidth) / 2f
-                    val top = (size.height - frameHeight) / 2f
+                    val maxShiftX = (size.width - frameWidth) / 2f
+                    val maxShiftY = (size.height - frameHeight) / 2f
+                    val left = maxShiftX + state.cropPositionX * maxShiftX
+                    val top = maxShiftY + state.cropPositionY * maxShiftY
                     val shade = Color.Black.copy(alpha = 0.48f)
                     if (left > 0f) {
                         drawRect(shade, Offset.Zero, Size(left, size.height))
@@ -346,7 +348,7 @@ fun OutputFormatPanel(state: EditorState, vm: EditorViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("OUTPUT FORMAT", fontWeight = FontWeight.Bold, color = PvulViolet)
-        Text("Соотношение сторон итогового видео. Рамка в плеере — ориентир по центру.", color = PvulMuted, fontSize = 12.sp)
+        Text("Соотношение сторон итогового видео. Рамка в плеере показывает выбранную область кадра.", color = PvulMuted, fontSize = 12.sp)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("ORIGINAL" to "Исходное", "9:16" to "9:16 · Reels", "16:9" to "16:9 · YouTube", "1:1" to "1:1 · Square").forEach { (value, label) ->
                 FilterChip(selected = state.outputAspectRatio == value, onClick = { vm.setOutputAspectRatio(value) }, label = { Text(label) })
@@ -358,6 +360,14 @@ fun OutputFormatPanel(state: EditorState, vm: EditorViewModel) {
                 Text(if (state.cropToFill) "Кадр заполняется полностью, края могут обрезаться." else "Весь исходный кадр сохраняется; при необходимости добавляются чёрные поля.", color = PvulMuted, fontSize = 11.sp)
             }
             Switch(checked = state.cropToFill, onCheckedChange = vm::setCropToFill, enabled = state.outputAspectRatio != "ORIGINAL")
+        }
+        if (state.cropToFill && state.outputAspectRatio != "ORIGINAL") {
+            Text("Положение кадра по горизонтали: ${(state.cropPositionX * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+            Slider(value = state.cropPositionX, onValueChange = vm::setCropPositionX, valueRange = -1f..1f)
+            Text("Положение кадра по вертикали: ${(state.cropPositionY * 100).toInt()}%", color = PvulMuted, fontSize = 12.sp)
+            Slider(value = state.cropPositionY, onValueChange = vm::setCropPositionY, valueRange = -1f..1f)
+            OutlinedButton(onClick = vm::resetCropPosition, modifier = Modifier.fillMaxWidth()) { Text("Сбросить положение по центру") }
+            Text("Смещение сохраняется в проекте и применяется при экспорте. Предпросмотр рамки служит ориентиром.", color = PvulMuted, fontSize = 11.sp)
         }
     }
 }
