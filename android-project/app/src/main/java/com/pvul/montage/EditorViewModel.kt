@@ -19,6 +19,8 @@ import com.pvul.montage.editor.SpeechTranscriber
 import com.pvul.montage.editor.SceneDetector
 import com.pvul.montage.editor.SceneMarker
 import com.pvul.montage.editor.AudioWaveformReader
+import com.pvul.montage.editor.SileroVadDetector
+import com.pvul.montage.editor.SpeechRegion
 import com.pvul.montage.export.Exporter
 import com.pvul.montage.export.MediaSaver
 import com.pvul.montage.export.AudioEnvelope
@@ -49,6 +51,10 @@ data class EditorState(
     val waveformLevels: List<Float> = emptyList(),
     val waveformLoading: Boolean = false,
     val waveformProgress: Float = 0f,
+    val speechRegions: List<SpeechRegion> = emptyList(),
+    val vadRunning: Boolean = false,
+    val vadProgress: Float = 0f,
+    val vadModelProgress: Float = 0f,
     val cuts: List<Cut> = emptyList(),
     val thresholdDb: Float? = null,
     val manualStartMs: Long = 0L,
@@ -87,6 +93,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private var transcriptionJob: Job? = null
     private var sceneDetectionJob: Job? = null
     private var waveformJob: Job? = null
+    private var vadJob: Job? = null
     private val undoStack = mutableListOf<List<Cut>>()
     private val redoStack = mutableListOf<List<Cut>>()
 
@@ -440,6 +447,38 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         waveformJob?.cancel()
     }
 
+    fun detectSpeech() {
+        val current = _state.value
+        val uri = current.videoUri ?: return
+        if (current.vadRunning || current.analyzing || current.transcribing || current.exporting) return
+        _state.update { it.copy(vadRunning = true, vadProgress = 0f, vadModelProgress = 0f,
+            speechRegions = emptyList(), error = null, status = "Подготовка Silero VAD…") }
+        vadJob = viewModelScope.launch {
+            try {
+                val regions = withContext(Dispatchers.IO) {
+                    SileroVadDetector.detect(
+                        getApplication(), uri, current.durationMs,
+                        onModelProgress = { progress -> _state.update { it.copy(vadModelProgress = progress) } },
+                        onProgress = { progress -> _state.update { it.copy(vadProgress = progress) } }
+                    )
+                }
+                _state.update { it.copy(vadRunning = false, vadProgress = 1f, speechRegions = regions,
+                    status = if (regions.isEmpty()) "Silero VAD завершил анализ: речь не обнаружена."
+                    else "Silero VAD обнаружил речевых фрагментов: ${regions.size}. Результаты сохранены в проекте.",
+                    error = null) }
+            } catch (e: CancellationException) {
+                _state.update { it.copy(vadRunning = false, status = "Анализ Silero VAD остановлен.", error = null) }
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(vadRunning = false, error = "Silero VAD не смог обработать аудио: ${e.message}") }
+            } finally {
+                vadJob = null
+            }
+        }
+    }
+
+    fun cancelSpeechDetection() { vadJob?.cancel() }
+
     fun detectScenes() {
         val current = _state.value
         val uri = current.videoUri ?: return
@@ -567,6 +606,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
         val sourceSpeechRanges = when {
             !s.autoDuckingEnabled -> emptyList()
+            s.speechRegions.isNotEmpty() -> s.speechRegions.map { AudioTimeRange(it.startMs, it.endMs) }
             s.subtitleCues.isNotEmpty() -> s.subtitleCues.map { AudioTimeRange(it.startMs, it.endMs) }
             s.pauses.isNotEmpty() -> AudioEnvelope.speechRangesFromPauses(s.durationMs, s.pauses.map { AudioTimeRange(it.startMs, it.endMs) })
             else -> emptyList()
