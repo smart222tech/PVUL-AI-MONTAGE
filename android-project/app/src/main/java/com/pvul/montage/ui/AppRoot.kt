@@ -191,6 +191,30 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
                 },
                 modifier = Modifier.fillMaxSize()
             )
+            if (state.outputAspectRatio != "ORIGINAL") {
+                val ratio = when (state.outputAspectRatio) {
+                    "9:16" -> 9f / 16f
+                    "1:1" -> 1f
+                    else -> 16f / 9f
+                }
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val frameWidth = minOf(size.width, size.height * ratio)
+                    val frameHeight = frameWidth / ratio
+                    val left = (size.width - frameWidth) / 2f
+                    val top = (size.height - frameHeight) / 2f
+                    val shade = Color.Black.copy(alpha = 0.48f)
+                    if (left > 0f) {
+                        drawRect(shade, Offset.Zero, Size(left, size.height))
+                        drawRect(shade, Offset(left + frameWidth, 0f), Size(left, size.height))
+                    }
+                    if (top > 0f) {
+                        drawRect(shade, Offset(left, 0f), Size(frameWidth, top))
+                        drawRect(shade, Offset(left, top + frameHeight), Size(frameWidth, top))
+                    }
+                    drawRect(Color.White.copy(alpha = 0.85f), Offset(left, top),
+                        Size(frameWidth, frameHeight), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                }
+            }
             state.subtitleCues.firstOrNull {
                 playbackPositionMs >= it.startMs && playbackPositionMs <= it.endMs && it.text.isNotBlank()
             }?.let { cue ->
@@ -322,7 +346,7 @@ fun OutputFormatPanel(state: EditorState, vm: EditorViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("OUTPUT FORMAT", fontWeight = FontWeight.Bold, color = PvulViolet)
-        Text("Соотношение сторон итогового видео", color = PvulMuted, fontSize = 12.sp)
+        Text("Соотношение сторон итогового видео. Рамка в плеере — ориентир по центру.", color = PvulMuted, fontSize = 12.sp)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("ORIGINAL" to "Исходное", "9:16" to "9:16 · Reels", "16:9" to "16:9 · YouTube", "1:1" to "1:1 · Square").forEach { (value, label) ->
                 FilterChip(selected = state.outputAspectRatio == value, onClick = { vm.setOutputAspectRatio(value) }, label = { Text(label) })
