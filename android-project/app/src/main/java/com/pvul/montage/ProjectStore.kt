@@ -15,7 +15,7 @@ internal object ProjectStore {
     private const val PREFS = "pvul_project_store"
     private const val LAST_PROJECT = "last_project"
     private const val NAMED_PROJECTS = "named_projects"
-    private const val SCHEMA_VERSION = 2
+    private const val SCHEMA_VERSION = 3
     private const val MAX_NAMED_PROJECTS = 20
 
     fun save(context: Context, state: EditorState) {
@@ -96,6 +96,8 @@ internal object ProjectStore {
             .put("originalVolume", state.originalVolume.toDouble())
             .put("outputAspectRatio", state.outputAspectRatio)
             .put("cropToFill", state.cropToFill)
+            .put("cropPositionX", state.cropPositionX.toDouble())
+            .put("cropPositionY", state.cropPositionY.toDouble())
 
         val cuts = JSONArray()
         state.cuts.forEach { cut ->
@@ -163,6 +165,8 @@ internal object ProjectStore {
             originalVolume = root.optDouble("originalVolume", 1.0).toFloat().coerceIn(0f, 1f),
             outputAspectRatio = root.optString("outputAspectRatio", "ORIGINAL").takeIf { it in setOf("ORIGINAL", "9:16", "16:9", "1:1") } ?: "ORIGINAL",
             cropToFill = root.optBoolean("cropToFill", false),
+            cropPositionX = root.optDouble("cropPositionX", 0.0).toFloat().coerceIn(-1f, 1f),
+            cropPositionY = root.optDouble("cropPositionY", 0.0).toFloat().coerceIn(-1f, 1f),
             status = "Проект загружен. Продолжайте монтаж."
         )
     }.getOrNull()
