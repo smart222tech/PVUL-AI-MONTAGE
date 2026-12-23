@@ -65,6 +65,7 @@ class Exporter(private val context: Context) {
         saturation: Float = 0f
     ) {
         cancelled = false
+        val color = ColorCorrectionValues.normalized(brightness, contrast, saturation)
         val items = segments.map { seg ->
             val clip = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionMs(seg.startMs)
@@ -82,8 +83,8 @@ class Exporter(private val context: Context) {
                 else cue.copy(startMs = clippedStart - seg.startMs, endMs = clippedEnd - seg.startMs)
             }
             val videoEffects = buildList {
-                if (brightness.coerceIn(-1f, 1f) != 0f) add(Brightness(brightness.coerceIn(-1f, 1f)))
-                if (contrast.coerceIn(-1f, 1f) != 0f) add(Contrast(contrast.coerceIn(-1f, 1f)))
+                if (color.brightness != 0f) add(Brightness(color.brightness))
+                if (color.contrast != 0f) add(Contrast(color.contrast))
                 if (saturation.coerceIn(-100f, 100f) != 0f) {
                     add(HslAdjustment.Builder().adjustSaturation(saturation.coerceIn(-100f, 100f)).build())
                 }
