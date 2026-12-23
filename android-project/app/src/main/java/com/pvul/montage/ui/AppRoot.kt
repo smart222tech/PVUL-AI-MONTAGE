@@ -871,11 +871,18 @@ fun SpeechDetectionPanel(state: EditorState, vm: EditorViewModel, onSeek: (Long)
                 }
             }
             if (state.speechRegions.size > 24) Text("Показаны первые 24 фрагмента.", color = PvulMuted, fontSize = 11.sp)
+            Text("Минимальная пауза для удаления: ${state.vadMinGapMs} мс", color = PvulMuted, fontSize = 12.sp)
+            Slider(
+                value = state.vadMinGapMs.toFloat(),
+                onValueChange = vm::setVadMinGap,
+                valueRange = 200f..2000f,
+                steps = 17
+            )
             Button(onClick = vm::createCutsFromSpeech, modifier = Modifier.fillMaxWidth()) {
                 Text("Сформировать удаления по паузам VAD")
             }
         }
-        Text("Зелёные участки на таймлайне и звуковой волне — обнаруженная речь. Можно автоматически сформировать удаления из пауз длиннее 0,4 секунды. Модель Silero VAD v6.2.1 (~2,2 МБ) загружается один раз, проверяется по SHA-256 и затем работает офлайн.", color = PvulMuted, fontSize = 11.sp)
+        Text("Зелёные участки на таймлайне и звуковой волне — обнаруженная речь. Минимальную длительность паузы для удаления можно настроить ползунком. Модель Silero VAD v6.2.1 (~2,2 МБ) загружается один раз, проверяется по SHA-256 и затем работает офлайн.", color = PvulMuted, fontSize = 11.sp)
     }
 }
 
