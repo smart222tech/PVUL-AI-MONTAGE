@@ -77,6 +77,9 @@ data class EditorState(
     val cropToFill: Boolean = false,
     val cropPositionX: Float = 0f,
     val cropPositionY: Float = 0f,
+    val brightness: Float = 0f,
+    val contrast: Float = 0f,
+    val saturation: Float = 0f,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val exporting: Boolean = false,
@@ -316,6 +319,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun resetCropPosition() {
         _state.update { it.copy(cropPositionX = 0f, cropPositionY = 0f, status = "Кадрирование возвращено в центр.") }
     }
+
+    fun setBrightness(value: Float) { _state.update { it.copy(brightness = value.coerceIn(-1f, 1f)) } }
+    fun setContrast(value: Float) { _state.update { it.copy(contrast = value.coerceIn(-1f, 1f)) } }
+    fun setSaturation(value: Float) { _state.update { it.copy(saturation = value.coerceIn(-100f, 100f)) } }
+    fun resetColorCorrection() { _state.update { it.copy(brightness = 0f, contrast = 0f, saturation = 0f, status = "Цветокоррекция сброшена.") } }
 
     fun setSubtitleStyle(style: String) {
         if (style in listOf("CLASSIC", "MINIMAL", "CINEMA")) _state.update { it.copy(subtitleStyle = style) }
@@ -677,7 +685,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             cropToFill = s.cropToFill,
             sourceAspectRatio = readVideoAspectRatio(uri),
             cropPositionX = s.cropPositionX,
-            cropPositionY = s.cropPositionY
+            cropPositionY = s.cropPositionY,
+            brightness = s.brightness,
+            contrast = s.contrast,
+            saturation = s.saturation
         )
     }
 
