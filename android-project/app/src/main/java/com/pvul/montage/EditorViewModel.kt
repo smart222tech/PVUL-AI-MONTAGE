@@ -55,6 +55,7 @@ data class EditorState(
     val vadRunning: Boolean = false,
     val vadProgress: Float = 0f,
     val vadModelProgress: Float = 0f,
+    val vadMinGapMs: Long = 400L,
     val cuts: List<Cut> = emptyList(),
     val thresholdDb: Float? = null,
     val manualStartMs: Long = 0L,
@@ -487,6 +488,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelSpeechDetection() { vadJob?.cancel() }
 
+    fun setVadMinGap(value: Float) {
+        _state.update { it.copy(vadMinGapMs = value.toLong().coerceIn(200L, 2000L)) }
+    }
+
     fun createCutsFromSpeech() {
         val current = _state.value
         if (current.speechRegions.isEmpty()) {
@@ -494,10 +499,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val gaps = com.pvul.montage.editor.SpeechTimestampBuilder.silenceGaps(
-            current.durationMs, current.speechRegions, minGapMs = 400L
+            current.durationMs, current.speechRegions, minGapMs = current.vadMinGapMs
         )
         if (gaps.isEmpty()) {
-            _state.update { it.copy(status = "Silero VAD не нашёл пауз длиннее 0,4 секунды для удаления.", error = null) }
+            _state.update { it.copy(status = "Silero VAD не нашёл пауз длиннее ${current.vadMinGapMs / 1000f} секунды для удаления.", error = null) }
             return
         }
         rememberCurrentCuts()
@@ -510,7 +515,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             pauses = pauses,
             savedUri = null,
             error = null,
-            status = "Сформировано удалений по Silero VAD: ${cuts.size}. Паузы короче 0,4 секунды сохранены. Проверьте каждый фрагмент.",
+            status = "Сформировано удалений по Silero VAD: ${cuts.size}. Паузы короче ${current.vadMinGapMs} мс сохранены. Проверьте каждый фрагмент.",
             canUndo = undoStack.isNotEmpty(),
             canRedo = false
         ) }
