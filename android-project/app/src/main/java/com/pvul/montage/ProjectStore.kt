@@ -17,7 +17,7 @@ internal object ProjectStore {
     private const val PREFS = "pvul_project_store"
     private const val LAST_PROJECT = "last_project"
     private const val NAMED_PROJECTS = "named_projects"
-    private const val SCHEMA_VERSION = 6
+    private const val SCHEMA_VERSION = 7
     private const val MAX_NAMED_PROJECTS = 20
 
     fun save(context: Context, state: EditorState) {
@@ -104,6 +104,9 @@ internal object ProjectStore {
             .put("cropToFill", state.cropToFill)
             .put("cropPositionX", state.cropPositionX.toDouble())
             .put("cropPositionY", state.cropPositionY.toDouble())
+            .put("brightness", state.brightness.toDouble())
+            .put("contrast", state.contrast.toDouble())
+            .put("saturation", state.saturation.toDouble())
 
         val cuts = JSONArray()
         state.cuts.forEach { cut ->
@@ -203,6 +206,9 @@ internal object ProjectStore {
             cropToFill = root.optBoolean("cropToFill", false),
             cropPositionX = root.optDouble("cropPositionX", 0.0).toFloat().coerceIn(-1f, 1f),
             cropPositionY = root.optDouble("cropPositionY", 0.0).toFloat().coerceIn(-1f, 1f),
+            brightness = root.optDouble("brightness", 0.0).toFloat().coerceIn(-1f, 1f),
+            contrast = root.optDouble("contrast", 0.0).toFloat().coerceIn(-1f, 1f),
+            saturation = root.optDouble("saturation", 0.0).toFloat().coerceIn(-100f, 100f),
             status = "Проект загружен. Продолжайте монтаж."
         )
     }.getOrNull()
