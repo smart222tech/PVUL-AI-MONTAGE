@@ -17,7 +17,7 @@ internal object ProjectStore {
     private const val PREFS = "pvul_project_store"
     private const val LAST_PROJECT = "last_project"
     private const val NAMED_PROJECTS = "named_projects"
-    private const val SCHEMA_VERSION = 7
+    private const val SCHEMA_VERSION = 8
     private const val MAX_NAMED_PROJECTS = 20
 
     fun save(context: Context, state: EditorState) {
@@ -107,6 +107,7 @@ internal object ProjectStore {
             .put("brightness", state.brightness.toDouble())
             .put("contrast", state.contrast.toDouble())
             .put("saturation", state.saturation.toDouble())
+            .put("vadMinGapMs", state.vadMinGapMs)
 
         val cuts = JSONArray()
         state.cuts.forEach { cut ->
@@ -209,6 +210,7 @@ internal object ProjectStore {
             brightness = root.optDouble("brightness", 0.0).toFloat().coerceIn(-1f, 1f),
             contrast = root.optDouble("contrast", 0.0).toFloat().coerceIn(-1f, 1f),
             saturation = root.optDouble("saturation", 0.0).toFloat().coerceIn(-100f, 100f),
+            vadMinGapMs = root.optLong("vadMinGapMs", 400L).coerceIn(200L, 2000L),
             status = "Проект загружен. Продолжайте монтаж."
         )
     }.getOrNull()
