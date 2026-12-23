@@ -132,7 +132,7 @@ fun HomeScreen(onImport: () -> Unit) {
             Text("Import Video", fontSize = 17.sp)
         }
         Spacer(Modifier.height(40.dp))
-        Text("v0.23.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
+        Text("v0.24.0 · vibe-coded by PVUL", color = PvulMuted, fontSize = 12.sp)
     }
 }
 
@@ -311,6 +311,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         MusicPanel(state = state, vm = vm, onPickMusic = onPickMusic)
 
         OutputFormatPanel(state = state, vm = vm)
+        ColorCorrectionPanel(state = state, vm = vm)
 
         SubtitlePanel(state = state, vm = vm, onExport = onExportSubtitles)
 
@@ -323,7 +324,7 @@ fun EditorScreen(state: EditorState, vm: EditorViewModel, onChangeVideo: () -> U
         } else {
             Button(
                 onClick = vm::export,
-                enabled = (state.cuts.isNotEmpty() || state.musicUri != null || (state.burnSubtitlesInVideo && state.subtitleCues.isNotEmpty()) || state.outputAspectRatio != "ORIGINAL") && !state.analyzing && !state.transcribing,
+                enabled = (state.cuts.isNotEmpty() || state.musicUri != null || (state.burnSubtitlesInVideo && state.subtitleCues.isNotEmpty()) || state.outputAspectRatio != "ORIGINAL" || state.brightness != 0f || state.contrast != 0f || state.saturation != 0f) && !state.analyzing && !state.transcribing,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) { Text("Apply Edit & Export MP4") }
@@ -417,6 +418,26 @@ fun OutputFormatPanel(state: EditorState, vm: EditorViewModel) {
             Slider(value = state.cropPositionY, onValueChange = vm::setCropPositionY, valueRange = -1f..1f)
             OutlinedButton(onClick = vm::resetCropPosition, modifier = Modifier.fillMaxWidth()) { Text("Сбросить положение по центру") }
             Text("Смещение сохраняется в проекте и применяется при экспорте. Предпросмотр рамки служит ориентиром.", color = PvulMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+fun ColorCorrectionPanel(state: EditorState, vm: EditorViewModel) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PvulSurface, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("COLOR CORRECTION", fontWeight = FontWeight.Bold, color = PvulViolet)
+        Text("Настройки применяются к каждому кадру при экспорте MP4. Текущий предпросмотр плеера пока показывает исходные цвета.", color = PvulMuted, fontSize = 11.sp)
+        Text("Яркость: ${(state.brightness * 100).toInt()}", color = PvulMuted, fontSize = 12.sp)
+        Slider(value = state.brightness, onValueChange = vm::setBrightness, valueRange = -1f..1f)
+        Text("Контраст: ${(state.contrast * 100).toInt()}", color = PvulMuted, fontSize = 12.sp)
+        Slider(value = state.contrast, onValueChange = vm::setContrast, valueRange = -1f..1f)
+        Text("Насыщенность: ${state.saturation.toInt()}%", color = PvulMuted, fontSize = 12.sp)
+        Slider(value = state.saturation, onValueChange = vm::setSaturation, valueRange = -100f..100f)
+        OutlinedButton(onClick = vm::resetColorCorrection, modifier = Modifier.fillMaxWidth()) {
+            Text("Сбросить цветокоррекцию")
         }
     }
 }
