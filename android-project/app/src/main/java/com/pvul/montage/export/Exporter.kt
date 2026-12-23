@@ -85,8 +85,8 @@ class Exporter(private val context: Context) {
             val videoEffects = buildList {
                 if (color.brightness != 0f) add(Brightness(color.brightness))
                 if (color.contrast != 0f) add(Contrast(color.contrast))
-                if (saturation.coerceIn(-100f, 100f) != 0f) {
-                    add(HslAdjustment.Builder().adjustSaturation(saturation.coerceIn(-100f, 100f)).build())
+                if (color.saturation != 0f) {
+                    add(HslAdjustment.Builder().adjustSaturation(color.saturation).build())
                 }
                 if (outputAspectRatio != null && cropToFill && sourceAspectRatio != null && sourceAspectRatio > 0f) {
                     val visibleWidth = minOf(1f, outputAspectRatio / sourceAspectRatio)
