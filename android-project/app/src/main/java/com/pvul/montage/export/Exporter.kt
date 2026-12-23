@@ -14,6 +14,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Crop
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
+import androidx.media3.effect.HslAdjustment
 import com.pvul.montage.editor.SubtitleCue
 import androidx.media3.common.audio.ToInt16PcmAudioProcessor
 import androidx.media3.transformer.ExportException
@@ -56,7 +59,10 @@ class Exporter(private val context: Context) {
         cropToFill: Boolean = false,
         sourceAspectRatio: Float? = null,
         cropPositionX: Float = 0f,
-        cropPositionY: Float = 0f
+        cropPositionY: Float = 0f,
+        brightness: Float = 0f,
+        contrast: Float = 0f,
+        saturation: Float = 0f
     ) {
         cancelled = false
         val items = segments.map { seg ->
@@ -76,6 +82,11 @@ class Exporter(private val context: Context) {
                 else cue.copy(startMs = clippedStart - seg.startMs, endMs = clippedEnd - seg.startMs)
             }
             val videoEffects = buildList {
+                if (brightness.coerceIn(-1f, 1f) != 0f) add(Brightness(brightness.coerceIn(-1f, 1f)))
+                if (contrast.coerceIn(-1f, 1f) != 0f) add(Contrast(contrast.coerceIn(-1f, 1f)))
+                if (saturation.coerceIn(-100f, 100f) != 0f) {
+                    add(HslAdjustment.Builder().adjustSaturation(saturation.coerceIn(-100f, 100f)).build())
+                }
                 if (outputAspectRatio != null && cropToFill && sourceAspectRatio != null && sourceAspectRatio > 0f) {
                     val visibleWidth = minOf(1f, outputAspectRatio / sourceAspectRatio)
                     val visibleHeight = minOf(1f, sourceAspectRatio / outputAspectRatio)
